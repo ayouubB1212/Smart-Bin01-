@@ -20,6 +20,6 @@ It estimates a fill percentage from distance thresholds (70 cm empty, 12.5 cm fu
 - \`pulseIn\` timeout is interpreted as a large distance. Proper fault handling and filtering are future work.
 - There are blocking delays in setup and loop; this is an educational prototype, not real-time safety-certified control.
 - \`stopDoorServo()\` writes 0° before detaching. Hardware movement and final closure must be verified on the physical assembly.
-- This file does not contain serial messages from a CV model. The camera→Arduino control integration was a proposed next step rather than demonstrated in the supplied source.
+- This file does not contain serial messages from a CV model. The newer `SmartBin_Vision.ino` does; it has been tested in simulation, not yet on hardware.
 
 These limits are documented explicitly to distinguish prototype exploration from an industrialized system.

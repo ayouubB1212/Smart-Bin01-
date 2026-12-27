@@ -15,6 +15,6 @@ The 44-slide presentation titled *« Vous jetez, elle pense : la poubelle du fut
 
 **Data from archived code:** 984 images split as 861 training / 82 validation / 41 test; single `plastic-bottles` YOLO class. [See audit evidence](../notes/dataset_audit_verified.json).
 
-**Important evidence distinction:** The presentation discusses **YOLO11n**, but the preserved notebook runs **YOLOv8m** training. We cannot identify the exact checkpoint powering the presentation's demo, or establish quantitative mAP or precision/recall, from the supplied materials alone.
+**Model:** The presentation discusses **YOLO11n**, and the recovered trained checkpoint is a YOLO11n. The preserved notebook is a separate YOLOv8m experiment.
 
 **Credit:** This was a collaborative student project of **Team QUARTZ at ENPO Oran**. The repository is maintained by Ayoub ANANI, but not all subproject contributions can be assigned to an individual without teammate confirmation.

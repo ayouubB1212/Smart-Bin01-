@@ -16,7 +16,7 @@ def main():
     from ultralytics import YOLO
     model = YOLO(str(args.weights))
     classes = list(model.names.values())
-    if len(classes) != 1 or classes[0].lower() != "plastic-bottles":
+    if "plastic-bottles" not in classes:
         p.error("Not a fine-tuned plastic-bottles checkpoint; refusing generic COCO inference.")
     results = model.predict(source=str(args.source), save=True, conf=args.confidence)
     print(f"Predicted on {len(results)} image(s); saved visual results.")

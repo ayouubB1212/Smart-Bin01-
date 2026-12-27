@@ -10,9 +10,9 @@
 2. [Historic experiment notebook](../notebooks/original_experiment.ipynb) — training configuration, with caveats about generic-vs-fine-tuned checkpoints.
 3. [Dataset audit](../notes/dataset_audit_verified.json) and [auditing script](../vision/audit_dataset.py) — how splits and annotations are checked.
 4. [Vision demonstration analysis](vision_demo_analysis.md) — both successes and failures from the original presentation.
-5. [Arduino sketch](../firmware/SmartBin_Controller/SmartBin_Controller.ino) — sensors, servo, motor and LCD.
+5. [Original Arduino sketch](../firmware/SmartBin_Controller/SmartBin_Controller.ino), and [the new one](../firmware/SmartBin_Vision/SmartBin_Vision.ino) that uses the camera confidence.
 6. [System maturity notes](system_scope.md) — implemented, experimented and proposed features kept distinct.
 
 **Most important technical takeaway:** The false-positive on adhesive tape shows why test data, dataset quality, representative negative samples and honest measurement matter more than a cherry-picked detection screenshot.
 
-**Evidence still sought:** original trained model weights, comparable held-out test metrics, confirmed team contributions, permission to release presentation media, and verified end-to-end camera/Arduino communication.
+**Still missing:** test photos from new places, confirmed team contributions, permission to release presentation media, and a test of the camera-to-Arduino link on real hardware.

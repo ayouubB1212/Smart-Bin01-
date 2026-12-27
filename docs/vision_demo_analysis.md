@@ -9,7 +9,7 @@
 - Other non-bottle items shown in the slides also receive detections.
 - Camera scenes include varied object positioning, changing backgrounds and human hands.
 
-These are **single-frame confidence values**, **not** the validation accuracy or mAP of the trained model. We have not verified which exact training checkpoint generated the displayed detections.
+These are **single-frame confidence values**, **not** the validation accuracy or mAP of the trained model. The recovered YOLO11n checkpoint, run again on this video, gives at most 0.55 for the tape and 0.91 for the bottle. See `results/demo_confidence.csv`.
 
 ## What we learned
 
@@ -27,4 +27,4 @@ The project illustrates the journey from **annotated images â†’ model training â
 
 ## Caveats
 
-Do not describe the slide demo as proof of production deployment, a reliable end-to-end Arduino integration, or a completed YOLO11n fine-tuning experiment; the available artifacts do not establish those claims.
+Do not describe the slide demo as proof of production deployment or a reliable end-to-end Arduino integration; the available artifacts do not establish those claims.

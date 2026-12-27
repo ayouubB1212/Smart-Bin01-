@@ -1,127 +1,119 @@
-# EcoRecycle Smart Bin — Computer Vision & Embedded Systems
+<h1 align="center">EcoRecycle Smart Bin</h1>
 
-**Team QUARTZ — student project at École Nationale Polytechnique d'Oran (ENPO), Oran, Algeria · June 2025 · First-place hackathon team project**
+<p align="center">
+<b>A recycling bin that opens only for plastic bottles: YOLO11n sees, Arduino decides.</b><br>
+First place, ENPO Oran engineering hackathon, June 2025 · Team QUARTZ
+</p>
 
-A hands-on engineering prototype combining **plastic-bottle detection**, a custom annotated image dataset, and an **Arduino-based smart-bin controller** with ultrasonic sensing, door actuation and LCD feedback.
+<p align="center">
+<img alt="Python" src="https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white">
+<img alt="YOLO11n" src="https://img.shields.io/badge/YOLO11n-Ultralytics-0B23A9">
+<img alt="Arduino" src="https://img.shields.io/badge/Arduino-C++-00878F?logo=arduino&logoColor=white">
+<a href="https://github.com/ayouubB1212/Smart-Bin01-/actions/workflows/tests.yml"><img alt="tests" src="https://github.com/ayouubB1212/Smart-Bin01-/actions/workflows/tests.yml/badge.svg"></a>
+</p>
 
-> **Scope and transparency:** This is a university hackathon prototype, not a commercially deployed recycling system. The supplied historic files document a vision-training experiment and a working Arduino *control design*, but do **not** establish a fully tested camera-to-Arduino communication link or a validated final detection score.
+![A roll of tape fools the old code; the new code only accepts the bottle](media/smart_bin_demo.gif)
 
-## The engineering challenge
+*The hackathon video, replayed through both firmwares. The video, the model scores and the Arduino code are real; the Arduino board and its distance and weight sensors are simulated.*
 
-How can a recycling bin recognize plastic bottles and manage sensor-based operation through embedded hardware? We approached the problem with two complementary components:
+**En bref (FR) :** poubelle intelligente qui détecte les bouteilles en plastique. Un YOLO11n entraîné sur nos photos envoie son score de confiance à un Arduino, qui n'ouvre la porte qu'au-dessus de 70 %, et seulement si les capteurs sont d'accord.
 
-1. **Computer vision:** collect and annotate bottle images, train an object detector, inspect data quality and evaluate the model.
-2. **Embedded control:** process ultrasonic and simulated weight inputs, drive a door servo and motor output, and show state on an I²C LCD.
+## The problem
 
-## Project at a glance
+The hackathon prototype had two halves that did not talk to each other: a camera model and an Arduino with sensors. An ultrasonic sensor only knows that *something* is there, so a roll of tape could start the motor. The camera was not perfect either: it called the tape a bottle, but with low confidence.
 
-| Component | Documented evidence |
-|---|---|
-| Data | 984 images across train (861), validation (82) and test (41) |
-| Labels | One YOLO bounding-box class: `plastic-bottles` |
-| Split integrity | No source-stem overlap detected between the three splits by the included audit |
-| Model experimentation | Preserved notebook uses Ultralytics **YOLOv8m**, configured for 50 epochs |
-| Embedded controller | Arduino C++, two ultrasonic sensors, servo, motor-control output, I²C LCD |
-| Result | **First place** in the ENPO team hackathon (as reported by the project team) |
+**The fix:** use that confidence as a condition inside the Arduino code.
 
-**Important distinction:** The archived Roboflow export is labeled as a *YOLOv11-format dataset*, but that describes its annotation/export format, **not** the architecture of the trained model. The supplied training notebook uses `yolov8m.pt`. A `yolo11n.pt` checkpoint was present in the original archive, but a corresponding YOLO11n fine-tuning run was not verifiable. We therefore avoid claiming a validated YOLO11n result.
+| On the demo video | Highest confidence | Old code (sensors only) | New code (camera + sensors) |
+|---|---|---|---|
+| Roll of tape | 55 % | door opens, motor runs | stays closed |
+| Plastic bottle | 91 % | motor runs | door opens, then motor runs |
 
-## System overview
+![Confidence over time, and what each firmware does](results/tape_vs_bottle.png)
+
+## How it works
 
 ```mermaid
-flowchart TD
-    A[Images of plastic bottles] --> B[Dataset annotation / splitting]
-    B --> C[YOLO model training]
-    C --> D[Evaluation and inference experiments]
-    E[Entry ultrasonic sensor] --> H[Arduino controller]
-    F[Fill-level ultrasonic sensor] --> H
-    G[Potentiometer / simulated weight] --> H
-    H --> I[Servo-operated door]
-    H --> J[DC motor output]
-    H --> K[I2C status LCD]
-    D -. future interface; not verified in source .-> H
+flowchart LR
+    A[Camera] --> B[YOLO11n]
+    B -->|confidence per frame| C{5 frames in a row<br>at 70 % or more?}
+    C -->|serial: B87| D{Arduino checks}
+    S[Entry distance<br>Weight<br>Bin level] --> D
+    D -->|all OK| E[Open door, then crush]
+    D -->|one says no| F[Stay closed<br>and say why on the LCD]
 ```
 
-## Original hackathon presentation — newly reviewed
+The Arduino has the last word. This is the heart of [the sketch](firmware/SmartBin_Vision/SmartBin_Vision.ino):
 
-The **44-slide EcoRecycle presentation** from **Team QUARTZ at ENPO Oran** includes mechanical CAD, Arduino circuit concepts, mobile app designs, and two embedded demo clips. A **9.6-second bottle-detection video** shows both successful detections and false positives (including adhesive tape). This is useful evidence of hands-on experimentation and a reason to care about dataset quality, hard negatives, and benchmarking. Individual confidence readings in the video are **not** aggregate model accuracy.
+```cpp
+if (confidence < MIN_CONFIDENCE)       { refuse("LOW",    "Not a bottle"); return; }
+if (fillPercent() >= 100)              { refuse("FULL",   "Bin full");     return; }
+```
 
-- [Presentation evidence index](docs/presentation_evidence.md)
-- [Computer-vision demo and failure-case analysis](docs/vision_demo_analysis.md)
-- [System components and implementation maturity](docs/system_scope.md)
-- [What a reviewer can inspect in 2 minutes](docs/reviewer_guide.md)
+It also refuses damaged messages, and never counts the same bottle twice.
 
-### Demonstration media
+## The model
 
-- [Watch the bottle-detection demo](media/vision_demo.mp4)
-- [Watch the mechanical animation from the presentation](media/mechanical_demo.mp4)
-- [View the detection screenshots](media/vision_demo_screenshots.png)
+**YOLO11n**, fine-tuned for 50 epochs on Google Colab (June 23, 2025), on 984 images made from 410 photos taken by the team.
 
-![Bottle-detection demo screenshots](media/vision_demo_screenshots.png)
+| Split | Images | Precision | Recall | mAP50 | mAP50-95 |
+|---|---|---|---|---|---|
+| Validation (recorded at training) | 82 | 0.999 | 1.000 | 0.995 | 0.982 |
+| Test (re-run, December 2026) | 41 | 0.999 | 1.000 | 1.000 | 0.981 |
 
-These original presentation clips illustrate the prototype experiments; they do not establish aggregate detection accuracy or full hardware integration. Team permission should be confirmed before sharing the media publicly.
+**Read these scores with care.** The validation and test photos were all taken on one day, June 11, 2025, some within seconds of training photos. They do not show how the model behaves in a new place. The tape in the video is the proof: a new object still gets up to 55 %.
 
-## Where to look
+## Try it
 
-| Path | Contents |
+You need Python 3.10+ and `g++`. No Arduino, no camera, no model file.
+
+```bash
+pip install matplotlib
+python simulation/run_demo.py          # replays the video through both firmwares
+python -m unittest discover -v         # 11 tests, 6 of them on the real Arduino code
+```
+
+With the hardware: flash `SmartBin_Vision.ino` on an Arduino Uno, connect it by USB, then
+
+```bash
+pip install -r requirements.txt
+python -m integration.live --weights best.pt --port COM3
+```
+
+## What is real, what is not yet
+
+| Part | Status |
 |---|---|
-| [firmware/](firmware/SmartBin_Controller/SmartBin_Controller.ino) | Original Arduino sketch, presented as an `.ino` file |
-| [notebooks/](notebooks/original_experiment.ipynb) | Historic training notebook, cleaned of output cells |
-| [vision/](vision/) | Reconstructed reproducible training, inference and dataset-audit scripts |
-| [notes/](notes/) | Evaluation caveats, hardware details, realistic next steps |
-| [metadata/](metadata/) | Export configuration and descriptive dataset metadata |
-| [scripts/](scripts/) | Smoke test for dataset-audit logic |
+| Trained YOLO11n, dataset, demo video | done, June 2025 |
+| Arduino prototype with sensors, servo, motor output and LCD | done, June 2025 |
+| Camera to Arduino link, 70 % condition | done **in simulation**, December 2026; compiles for an Arduino Uno |
+| Camera + Arduino together on the real bin | **not tested yet** |
+| Weight sensor | a potentiometer stands in for it |
 
-## Reproduce dataset checks
+## Next steps
 
-Install **Python 3.10+** and project dependencies:
+1. Photos in new places, with tape, cans and glass as "not a bottle" examples.
+2. Choose the threshold on those photos, not on one video.
+3. Test the full chain on real hardware, with a timeout if the camera stops.
+
+## Repository map
+
+| Folder | Content |
+|---|---|
+| [`firmware/`](firmware/) | `SmartBin_Controller` (hackathon original) and `SmartBin_Vision` (new) |
+| [`integration/`](integration/) | the confidence gate, the serial link and the live program |
+| [`simulation/`](simulation/) | runs the real `.ino` files on a PC, with a virtual clock |
+| [`vision/`](vision/) | training, inference and dataset checks |
+| [`tests/`](tests/), [`results/`](results/) | tests, scores per video frame, chart |
+| [`docs/`](docs/), [`notes/`](notes/) | hackathon slides, failure analysis, hardware notes |
+| [`notebooks/`](notebooks/) | a separate YOLOv8m experiment, not the training run of this model |
+
+## Team and data
+
+Made by **Team QUARTZ**, students at École Nationale Polytechnique d'Oran (ENPO), Algeria. The camera to Arduino link was added later by Ayoub ANANI, with AI assistance.
+
+The photos are private and are not shared here ([why](data/README_PRIVATE.txt)). To retrain with your own copy in `data/dataset/`:
 
 ```bash
-python -m pip install -r requirements.txt
+python vision/train.py --dataset-root data/dataset --epochs 50
 ```
-
-Place an **authorized copy** of the dataset under `data/dataset/`, with `train/`, `valid/`, and `test/` directories containing `images/` and `labels/`.
-
-```bash
-python vision/audit_dataset.py --dataset-root data/dataset
-python vision/visualize_annotations.py --dataset-root data/dataset --split valid --limit 8
-python -m unittest discover -s scripts -v
-```
-
-To start **a new training run** using the recorded YOLOv8m architecture:
-
-```bash
-python vision/train.py --dataset-root data/dataset --weights yolov8m.pt --epochs 50
-```
-
-After training, predict with your own trained checkpoint:
-
-```bash
-python vision/predict.py --weights path/to/best.pt --source data/dataset/test/images
-```
-
-The scripts in `vision/` are **post-hackathon packaging** of the workflow, not falsely presented as untouched 2025 source code.
-
-## What the source material does — and does not — prove
-
-- The archive includes the annotated dataset, Arduino sketch, and a notebook illustrating model experimentation.
-- Dataset labels passed a basic bounding-box format/range check: **0 invalid boxes** detected in the supplied split audit.
-- **No reliable precision/recall/mAP results** for a final custom-trained checkpoint can be established from the preserved notebook outputs alone.
-- The preserved files do **not** demonstrate an implemented serial bridge from camera detections to Arduino; that remains a proposed integration improvement.
-- The analog potentiometer in the firmware provides **simulated weight**, not a calibrated physical scale.
-
-## Next engineering steps
-
-1. Recover the paired trained weights and experiment log, or rerun training with fixed seeds.
-2. Measure mAP, precision, recall, failure cases and inference latency on a held-out test set.
-3. Compare model sizes under consistent dataset and hardware settings.
-4. Implement and test a robust Python–Arduino serial interface.
-5. Revalidate the complete prototype on hardware and document reproducible demonstrations.
-
-## Data access and attribution
-
-The original dataset export was marked **Private**. Images and labels are **not redistributed** here pending confirmation of team ownership and permission to share. See [data/README_PRIVATE.txt](data/README_PRIVATE.txt).
-
-This was created by **Team QUARTZ, a student team at École Nationale Polytechnique d'Oran (ENPO), Oran, Algeria**. It was not an external company project. Individual task ownership is intentionally not inferred from incomplete records.
-
-**Maintainer:** Ayoub ANANI · Robotics and Interactive Systems engineering student · UPSSITECH, University of Toulouse.

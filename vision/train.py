@@ -9,7 +9,7 @@ import yaml
 def main():
     p = argparse.ArgumentParser(description="Train Smart Bin bottle detector")
     p.add_argument("--dataset-root", required=True, type=Path)
-    p.add_argument("--weights", default="yolov8m.pt")
+    p.add_argument("--weights", default="yolo11n.pt")
     p.add_argument("--epochs", type=int, default=50)
     p.add_argument("--imgsz", type=int, default=640)
     p.add_argument("--batch", type=int, default=16)
