@@ -54,7 +54,7 @@ It also refuses damaged messages, and never counts the same bottle twice.
 
 ## The model
 
-**YOLO11n**, fine-tuned for 50 epochs on Google Colab (June 23, 2025), on 984 images made from 410 photos taken by the team.
+**YOLO11n**, fine-tuned for 50 epochs on Google Colab (June 23, 2025), on a dataset of 410 photos taken by the team: 287 for training (861 images with augmentation), 82 for validation and 41 for test.
 
 | Split | Images | Precision | Recall | mAP50 | mAP50-95 |
 |---|---|---|---|---|---|
