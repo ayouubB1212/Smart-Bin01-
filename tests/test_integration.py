@@ -1,6 +1,7 @@
 """Run:  python -m unittest discover -v     (the Arduino tests need g++)"""
 import shutil
 import unittest
+from random import Random
 
 from integration.boards import SimulatedBoard
 from integration.gate import BottleGate
@@ -40,42 +41,117 @@ class TestFirmware(unittest.TestCase):
         self.board.run(10)
         return self.board.read()
 
+    def after(self, ms):
+        self.board.run(ms)
+        return self.board.read()
+
+    def motor_on(self):
+        return [v for _, k, v in self.board.events if k == "MOTOR"][-1:] == ["on"]
+
+    def door_open(self):
+        return [v for _, k, v in self.board.events if k == "DOOR"][-1] == "open"
+
+    # --- normal use ---
+
     def test_good_bottle_opens_then_crushes_then_ready(self):
-        self.assertEqual(self.answer("B87"), ["OK 87", "OPEN"])
-        self.board.run(6000)
-        self.assertEqual(self.board.read(), ["CRUSH", "READY"])
+        self.assertEqual(self.answer("B87:13"), ["OK 87", "OPEN"])
+        self.board.sensors(entry=300)                          # the bottle falls in
+        self.assertEqual(self.after(8000), ["CLOSE", "CRUSH", "READY"])
         actions = [(k, v) for _, k, v in self.board.events if k in ("DOOR", "MOTOR")]
         self.assertEqual(actions, [("DOOR", "closed"), ("DOOR", "open"), ("DOOR", "closed"),
                                    ("MOTOR", "on"), ("MOTOR", "off")])
 
     def test_threshold_is_exact(self):
-        self.assertEqual(self.answer("B69"), ["NO LOW"])
-        self.assertEqual(self.answer("B70"), ["OK 70", "OPEN"])
+        self.assertEqual(self.answer("B69:31"), ["NO LOW"])
+        self.assertEqual(self.answer("B70:30"), ["OK 70", "OPEN"])
 
     def test_each_sensor_can_say_no(self):
         for change, reason in [({"entry": 40}, "NO OBJECT"), ({"weight": 800}, "NO WEIGHT"),
-                               ({"weight": 0}, "NO WEIGHT"), ({"level": 10}, "NO FULL")]:
+                               ({"weight": 0}, "NO WEIGHT"), ({"level": 10}, "NO FULL"),
+                               ({"level": 500}, "NO SENSOR")]:
             self.board.sensors(**change)
-            self.assertEqual(self.answer("B95"), [reason])
+            self.assertEqual(self.answer("B95:5"), [reason])
             self.board.sensors(entry=8, level=50, weight=200)
 
     def test_busy_while_working(self):
-        self.answer("B90")
-        self.assertEqual(self.answer("B90"), ["NO BUSY"])
+        self.answer("B90:10")
+        self.assertEqual(self.answer("B90:10"), ["NO BUSY"])
+
+    # --- things that go wrong ---
+
+    def test_hand_while_crushing_stops_the_motor(self):
+        self.answer("B90:10")
+        self.board.sensors(entry=300)
+        self.after(2000)
+        self.assertTrue(self.motor_on())
+        self.board.sensors(entry=5)                            # a hand
+        self.assertEqual(self.after(50), ["STOP"])
+        self.assertFalse(self.motor_on())
+        self.assertTrue(self.door_open())
+        self.after(5000)
+        self.assertFalse(self.motor_on())                      # still there: still off
+        self.board.sensors(entry=300)
+        self.assertEqual(self.after(8000), ["CLOSE", "CRUSH", "READY"])
+
+    def test_hand_while_the_door_closes_opens_it_again(self):
+        self.answer("B90:10")
+        self.board.sensors(entry=300)
+        self.assertEqual(self.after(1200), ["CLOSE"])
+        self.board.sensors(entry=5)
+        self.assertEqual(self.after(50), ["OPEN"])
+        self.assertTrue(self.door_open())
+
+    def test_motor_never_runs_with_something_at_the_entry(self):
+        """2000 random entries, about 3 simulated hours."""
+        random = Random(1)
+        for _ in range(2000):
+            hand = random.random() < 0.5
+            self.board.sensors(entry=random.uniform(3, 9) if hand else 300)
+            self.board.send(90)
+            self.board.run(50)                                 # time to react
+            self.assertFalse(hand and self.motor_on())
+            self.board.run(random.randint(0, 10000))
+            self.assertFalse(hand and self.motor_on())
+        self.assertGreater(sum(k == "MOTOR" and v == "on" for _, k, v in self.board.events), 100)
+
+    def test_bottle_that_stays_is_not_crushed(self):
+        self.answer("B90:10")
+        self.assertEqual(self.after(12000), ["GIVE UP", "READY"])
+        self.assertFalse(self.motor_on())
+        self.assertFalse(self.door_open())
 
     def test_same_bottle_never_counts_twice(self):
-        self.answer("B90")
-        self.board.run(6000)
-        self.board.read()
-        self.assertEqual(self.answer("B90"), ["NO SAME"])
+        self.answer("B90:10")
+        self.after(12000)                                      # the bottle never moved
+        self.assertEqual(self.answer("B90:10"), ["NO SAME"])
         self.board.sensors(entry=300)
-        self.board.run(200)
+        self.after(300)                                        # one short sensor mistake
         self.board.sensors(entry=8)
-        self.assertEqual(self.answer("B90"), ["OK 90", "OPEN"])
+        self.assertEqual(self.answer("B90:10"), ["NO SAME"])
+        self.board.sensors(entry=300)
+        self.after(1500)                                       # really gone
+        self.board.sensors(entry=8)
+        self.assertEqual(self.answer("B90:10"), ["OK 90", "OPEN"])
+
+    def test_camera_stops_door_stays_closed(self):
+        self.assertEqual(self.after(60000), [])
+        self.assertFalse(self.door_open())
 
     def test_bad_messages_never_open_the_door(self):
-        for text in ["B", "B101", "B-5", "87", "BOTTLE", "B8x", "B99999999999999", "b90"]:
+        for text in ["B", "B:", "B87", "B87:", "B87:12", "B101:0", "B-5:105", "87:13", "BOTTLE", "B8x:13",
+                     "B87:13:0", "B99999999999999", "b87:13", "B0870:130"]:
             self.assertEqual(self.answer(text), ["NO FORMAT"], text)
+
+    def test_any_wrong_or_missing_character_is_noticed(self):
+        good = "B87:13"
+        for i in range(len(good)):
+            damaged = [good[:i] + chr(c) + good[i + 1:] for c in range(33, 127) if chr(c) != good[i]]
+            for text in damaged + [good[:i] + good[i + 1:]]:
+                self.assertEqual(self.answer(text), ["NO FORMAT"], text)
+
+    def test_two_messages_glued_together(self):
+        self.assertEqual(self.answer("B87:13B87:13"), ["NO FORMAT"])
+        self.assertEqual(self.answer("B87:13"), ["OK 87", "OPEN"])
 
 
 if __name__ == "__main__":

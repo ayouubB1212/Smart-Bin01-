@@ -8,6 +8,11 @@ ROOT = Path(__file__).resolve().parents[1]
 MOCK = ROOT / "simulation" / "mock"
 
 
+def bottle_message(percent):
+    """87 -> "B87:13". The two numbers must add up to 100, so a damaged message is noticed."""
+    return f"B{percent}:{100 - percent}"
+
+
 class RealBoard:
     """A real Arduino on a USB port, for example COM3 or /dev/ttyACM0."""
 
@@ -19,7 +24,7 @@ class RealBoard:
         self.buffer = ""
 
     def send(self, percent):
-        self.port.write(f"B{percent}\n".encode())
+        self.port.write((bottle_message(percent) + "\n").encode())
 
     def read(self):
         self.buffer += self.port.read(256).decode(errors="ignore")
@@ -68,7 +73,7 @@ class SimulatedBoard:
         self._command(f"RUN {ms}")
 
     def send(self, percent):
-        self._command(f"TX B{percent}")
+        self._command("TX " + bottle_message(percent))
 
     def send_text(self, text):
         self._command(f"TX {text}")

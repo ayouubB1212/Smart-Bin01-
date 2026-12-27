@@ -4,12 +4,15 @@
 //   2. the entry sensor sees an object
 //   3. the object is light enough (an empty bottle)
 //   4. the bin is not full
-// After one bottle, the entry must be empty again before the next one.
+// The door closes only when the entry is empty. If something comes back while the crusher runs,
+// the crusher stops and the door opens again.
+// (Software is not enough for real safety: a real bin also needs a switch on the door.)
 //
 // Serial, 9600 baud, one message per line:
-//   PC -> Arduino : B87        (bottle seen, 87 % confidence)
-//   Arduino -> PC : OK 87      or   NO LOW | NO OBJECT | NO WEIGHT | NO FULL | NO SAME | NO BUSY | NO FORMAT
-//                   OPEN, CRUSH, READY   (what the bin is doing)
+//   PC -> Arduino : B87:13     bottle, 87 % sure. 87 + 13 = 100 proves that the message is not damaged.
+//   Arduino -> PC : OK 87      or   NO LOW | NO OBJECT | NO WEIGHT | NO FULL | NO SAME | NO BUSY
+//                                      NO FORMAT | NO SENSOR
+//                   OPEN, CLOSE, CRUSH, STOP, GIVE UP, READY   (what the bin is doing)
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
 #include <Servo.h>
@@ -26,16 +29,21 @@ const int MOTOR_PIN  = 5;                        // through a motor driver, neve
 
 const int   MIN_CONFIDENCE = 70;                 // percent
 const float ENTRY_CM       = 10.0, ENTRY_CLEAR_CM = 30.0;
-const float EMPTY_CM       = 70.0, FULL_CM = 12.5;
+const float FULL_CM        = 12.5;     // distance to the bottles: 70 = empty bin
 const int   WEIGHT_MIN     = 20,   WEIGHT_MAX = 350;   // raw potentiometer values, not grams
-const unsigned long OPEN_MS = 1500, CRUSH_MS = 2500, PAUSE_MS = 1000;
+const unsigned long CLOSE_MS = 500, CRUSH_MS = 2500, PAUSE_MS = 1000;
+const unsigned long CLEAR_MS = 1000;             // the entry must stay empty this long
+const unsigned long GIVE_UP_MS = 10000;          // something stays at the entry: close, do not crush
+const float NO_ECHO_CM = 300.0;                  // what distanceCm() returns when no echo comes back
 
-enum State { READY, OPEN, CRUSH, PAUSE };
+enum State { READY, OPEN, CLOSING, CRUSH, PAUSE };
 State state = READY;
-bool sameObject = false;                         // the last bottle is still at the entry
 unsigned long since = 0;                         // when the current state started
-char message[8];
+unsigned long lastSeen = 0;                      // last time something was at the entry
+bool sameObject = false;                         // the last accepted object has not left yet
+char message[9];
 byte length = 0;
+bool tooLong = false;
 
 void setup() {
   Serial.begin(9600);
@@ -51,22 +59,35 @@ void setup() {
 }
 
 void loop() {
-  readSerial();
-  unsigned long elapsed = millis() - since;      // still right when millis() wraps around
+  if (distanceCm(ENTRY_TRIG, ENTRY_ECHO) < ENTRY_CLEAR_CM) lastSeen = millis();
+  bool entryClear = millis() - lastSeen >= CLEAR_MS;
+  if (entryClear && state == READY) sameObject = false;
 
-  if (state == OPEN && elapsed >= OPEN_MS) {
+  readSerial();
+  unsigned long elapsed = millis() - since;      // still right when millis() starts again from 0
+  bool cameBack = millis() - lastSeen < elapsed; // seen since the current state started
+
+  if (state == OPEN && entryClear) {
     door.write(0);
+    enter(CLOSING, "Closing", "CLOSE");
+  } else if (state == OPEN && elapsed >= GIVE_UP_MS) {
+    door.write(0);
+    enter(PAUSE, "Try again", "GIVE UP");
+  } else if (state == CLOSING && cameBack) {
+    door.write(90);
+    enter(OPEN, "Hands away", "OPEN");
+  } else if (state == CLOSING && elapsed >= CLOSE_MS) {
     digitalWrite(MOTOR_PIN, HIGH);
     enter(CRUSH, "Crushing", "CRUSH");
+  } else if (state == CRUSH && cameBack) {
+    digitalWrite(MOTOR_PIN, LOW);                // a hand? stop first, then open
+    door.write(90);
+    enter(OPEN, "Hands away", "STOP");
   } else if (state == CRUSH && elapsed >= CRUSH_MS) {
     digitalWrite(MOTOR_PIN, LOW);
     enter(PAUSE, "Thank you!", NULL);
   } else if (state == PAUSE && elapsed >= PAUSE_MS) {
     enter(READY, "Ready", "READY");
-  }
-
-  if (sameObject && state != OPEN && distanceCm(ENTRY_TRIG, ENTRY_ECHO) >= ENTRY_CLEAR_CM) {
-    sameObject = false;
   }
 }
 
@@ -77,10 +98,14 @@ void readSerial() {
     if (c == '\r') continue;
     if (c == '\n') {
       message[length] = '\0';
-      if (length > 0) decide(message);
+      if (tooLong) refuse("FORMAT", NULL);
+      else if (length > 0) decide(message);
       length = 0;
+      tooLong = false;
     } else if (length < sizeof(message) - 1) {
       message[length++] = c;
+    } else {
+      tooLong = true;
     }
   }
 }
@@ -88,11 +113,13 @@ void readSerial() {
 // The one place that decides whether the door may open
 void decide(const char* text) {
   int confidence = parseConfidence(text);
-  if (confidence < 0)                    { refuse("FORMAT", "Bad message");  return; }
+  if (confidence < 0)                    { refuse("FORMAT", NULL);           return; }
   if (state != READY)                    { refuse("BUSY",   NULL);           return; }
   if (confidence < MIN_CONFIDENCE)       { refuse("LOW",    "Not a bottle"); return; }
   if (sameObject)                        { refuse("SAME",   NULL);           return; }
-  if (fillPercent() >= 100)              { refuse("FULL",   "Bin full");     return; }
+  float level = distanceCm(LEVEL_TRIG, LEVEL_ECHO);
+  if (level >= NO_ECHO_CM)               { refuse("SENSOR", "Check sensor"); return; }
+  if (level <= FULL_CM)                  { refuse("FULL",   "Bin full");     return; }
   if (distanceCm(ENTRY_TRIG, ENTRY_ECHO) > ENTRY_CM) { refuse("OBJECT", "Come closer"); return; }
   int weight = analogRead(WEIGHT_PIN);
   if (weight <= WEIGHT_MIN || weight > WEIGHT_MAX)   { refuse("WEIGHT", "Empty it first"); return; }
@@ -104,16 +131,22 @@ void decide(const char* text) {
   enter(OPEN, "Bottle OK", "OPEN");
 }
 
-// "B87" -> 87. Anything else -> -1
+// "B87:13" -> 87. Anything else -> -1
 int parseConfidence(const char* text) {
-  if (text[0] != 'B' || text[1] == '\0') return -1;
-  int value = 0;
+  if (text[0] != 'B') return -1;
+  int numbers[2] = {0, 0}, digits[2] = {0, 0}, part = 0;
   for (int i = 1; text[i] != '\0'; i++) {
-    if (text[i] < '0' || text[i] > '9') return -1;
-    value = value * 10 + (text[i] - '0');
-    if (value > 100) return -1;
+    if (text[i] == ':' && part == 0) {
+      part = 1;
+    } else if (text[i] >= '0' && text[i] <= '9' && digits[part] < 3) {
+      numbers[part] = numbers[part] * 10 + (text[i] - '0');
+      digits[part]++;
+    } else {
+      return -1;
+    }
   }
-  return value;
+  bool complete = digits[0] > 0 && digits[1] > 0;
+  return complete && numbers[0] + numbers[1] == 100 ? numbers[0] : -1;
 }
 
 void refuse(const char* reason, const char* lcdText) {
@@ -136,11 +169,6 @@ void show(const char* text) {
   lcd.print(text);
 }
 
-float fillPercent() {
-  float cm = distanceCm(LEVEL_TRIG, LEVEL_ECHO);
-  return constrain((EMPTY_CM - cm) / (EMPTY_CM - FULL_CM) * 100.0, 0.0, 100.0);
-}
-
 float distanceCm(int trig, int echo) {
   digitalWrite(trig, LOW);
   delayMicroseconds(2);
@@ -148,5 +176,5 @@ float distanceCm(int trig, int echo) {
   delayMicroseconds(10);
   digitalWrite(trig, LOW);
   long us = pulseIn(echo, HIGH, 25000);
-  return us == 0 ? 300.0 : us * 0.0343 / 2.0;    // no echo = nothing there
+  return us == 0 ? NO_ECHO_CM : us * 0.0343 / 2.0;
 }
