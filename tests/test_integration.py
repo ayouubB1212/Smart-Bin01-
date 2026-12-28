@@ -5,7 +5,8 @@ from random import Random
 
 from integration.boards import SimulatedBoard
 from integration.gate import BottleGate
-from simulation.run_demo import BOTTLE_ARRIVES, replay, spans
+from simulation.choose_threshold import judge
+from simulation.run_demo import BOTTLE_ARRIVES, frames, replay, spans
 
 
 class TestGate(unittest.TestCase):
@@ -28,6 +29,19 @@ class TestGate(unittest.TestCase):
             gate.update(0.9)
         gate.refused(wait=10)
         self.assertEqual([gate.update(0.9) for _ in range(15)], [None] * 14 + [90])
+
+
+class TestChooseThreshold(unittest.TestCase):
+    """judge() says (bottle accepted, tape refused). The scores are real: the demo video."""
+
+    def test_our_setting_is_right_on_the_demo_video(self):
+        self.assertEqual(judge(frames(), 0.70, 5), (True, True))
+
+    def test_low_threshold_accepts_the_tape(self):
+        self.assertEqual(judge(frames(), 0.30, 5), (True, False))
+
+    def test_high_threshold_refuses_the_bottle(self):
+        self.assertEqual(judge(frames(), 0.95, 5), (False, True))
 
 
 @unittest.skipUnless(shutil.which("g++"), "g++ is not installed")

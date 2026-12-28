@@ -52,7 +52,10 @@ if __name__ == "__main__":
     options = args.parse_args()
     model, video = YOLO(options.weights), cv2.VideoCapture(options.video)
     bottle = [i for i, name in model.names.items() if name == "plastic-bottles"]
-    fps, number, rows = video.get(cv2.CAP_PROP_FPS), 0, []
+    fps, number, saved = video.get(cv2.CAP_PROP_FPS), 0, 0
+    file = open(ROOT / "results" / "stress_confidence.csv", "w", newline="")
+    table = csv.writer(file)
+    table.writerow(["time_s", *CONDITIONS])
     while True:
         ok, frame = video.read()
         if not ok:
@@ -60,8 +63,10 @@ if __name__ == "__main__":
         if number % 2 == 0:
             images = [np.ascontiguousarray(change(frame)) for change in CONDITIONS.values()]
             results = model.predict(images, classes=bottle, conf=0.05, verbose=False)
-            rows.append([f"{number / fps:.3f}"] + [f"{max(r.boxes.conf.tolist(), default=0):.3f}" for r in results])
+            scores = [max(r.boxes.conf.tolist(), default=0) for r in results]
+            table.writerow([f"{number / fps:.3f}"] + [f"{score:.3f}" for score in scores])
+            file.flush()                       # the run is long: keep what is done if it stops
+            saved += 1
         number += 1
-    with open(ROOT / "results" / "stress_confidence.csv", "w", newline="") as f:
-        csv.writer(f).writerows([["time_s", *CONDITIONS], *rows])
-    print(len(rows), "frames x", len(CONDITIONS), "conditions saved in results/stress_confidence.csv")
+    file.close()
+    print(saved, "frames x", len(CONDITIONS), "conditions saved in results/stress_confidence.csv")
