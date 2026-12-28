@@ -200,6 +200,29 @@ class TestFirmware(unittest.TestCase):
         motor_off = [t for t, k, v in self.board.events if (k, v) == ("MOTOR", "off")]
         self.assertLess(motor_off[-1] - start, 100)
 
+    def test_one_wrong_echo_does_not_open_the_door(self):
+        for position in range(4):
+            self.board.sensors(entry=50)                       # the bottle is seen, but too far
+            self.after(1500)
+            for i in range(4):
+                self.board.sensors(next=8 if i == position else 50)
+            self.assertEqual(self.answer("B90:10")[0], "NO OBJECT", position)
+            self.assertEqual(self.after(3000), [], position)
+
+    def test_bottle_that_arrives_between_two_measurements(self):
+        """The door must not open and close at once."""
+        for readings in range(4):
+            board = SimulatedBoard()
+            self.addCleanup(board.close)
+            board.sensors(entry=300, level=50, weight=200)
+            board.run(1500)
+            for _ in range(readings):
+                board.sensors(next=300)
+            board.sensors(entry=8)
+            board.send(90)
+            board.run(500)
+            self.assertNotIn("CLOSE", board.read(), readings)
+
     def test_camera_stops_door_stays_closed(self):
         self.assertEqual(self.after(60000), [])
         self.assertFalse(self.door_open())

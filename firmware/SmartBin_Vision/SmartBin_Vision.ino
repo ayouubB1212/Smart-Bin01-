@@ -59,11 +59,11 @@ void setup() {
 }
 
 void loop() {
+  readSerial();                                  // first: what follows must know that the door has opened
   if (distanceCm(ENTRY_TRIG, ENTRY_ECHO) < ENTRY_CLEAR_CM) lastSeen = millis();
   bool entryClear = millis() - lastSeen >= CLEAR_MS;
   if (entryClear && state == READY) sameObject = false;
 
-  readSerial();
   unsigned long elapsed = millis() - since;      // still right when millis() starts again from 0
   bool cameBack = millis() - lastSeen < elapsed; // seen since the current state started
 
@@ -121,7 +121,7 @@ void decide(const char* text) {
   float level = distanceCm(LEVEL_TRIG, LEVEL_ECHO);
   if (level >= NO_ECHO_CM)               { refuse("SENSOR", "Check sensor"); return; }
   if (level <= FULL_CM)                  { refuse("FULL",   "Bin full");     return; }
-  if (distanceCm(ENTRY_TRIG, ENTRY_ECHO) > ENTRY_CM) { refuse("OBJECT", "Come closer"); return; }
+  if (!objectAtEntry())                  { refuse("OBJECT", "Come closer");  return; }
   int weight = analogRead(WEIGHT_PIN);
   if (weight <= WEIGHT_MIN || weight > WEIGHT_MAX)   { refuse("WEIGHT", "Empty it first"); return; }
 
@@ -130,6 +130,13 @@ void decide(const char* text) {
   door.write(90);
   sameObject = true;
   enter(OPEN, "Bottle OK", "OPEN");
+}
+
+// Two measurements, because one echo can be wrong
+bool objectAtEntry() {
+  if (distanceCm(ENTRY_TRIG, ENTRY_ECHO) > ENTRY_CM) return false;
+  delay(30);
+  return distanceCm(ENTRY_TRIG, ENTRY_ECHO) <= ENTRY_CM;
 }
 
 // "B87:13" -> 87. Anything else -> -1

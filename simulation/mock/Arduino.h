@@ -14,6 +14,7 @@ struct Board {
   double microsNow = 0;
   uint32_t clockStart = 0;                 // to test what happens when millis() starts again from 0
   double entryCm = 300, levelCm = 70;
+  std::deque<double> nextEntryCm;          // the next readings of the entry sensor, before entryCm
   int weight = 0;
   int pins[20] = {0}, modes[20] = {0};
   bool pulsed[20] = {false};               // this trigger pin has just asked for a measurement
@@ -38,7 +39,9 @@ inline long pulseIn(int pin, int, unsigned long timeout) {   // trigger 7, echo 
   int trigger = pin == 6 ? 7 : pin == 10 ? 9 : 0;
   if (!board.pulsed[trigger]) { board.microsNow += timeout; return 0; }
   board.pulsed[trigger] = false;
-  double us = (pin == 6 ? board.entryCm : board.levelCm) * 2 / 0.0343;
+  double cm = pin == 6 ? board.entryCm : board.levelCm;
+  if (pin == 6 && !board.nextEntryCm.empty()) { cm = board.nextEntryCm.front(); board.nextEntryCm.pop_front(); }
+  double us = cm * 2 / 0.0343;
   if (us > timeout) { board.microsNow += timeout; return 0; }
   board.microsNow += us;
   return (long)us;

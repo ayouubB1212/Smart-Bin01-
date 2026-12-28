@@ -1,5 +1,6 @@
 // Runs a sketch step by step. Commands on stdin, events on stdout:
 //   SET entry|level|weight <value>    change what a sensor sees (SET clock: move millis())
+//                                     SET next <cm>: one reading of the entry sensor, before the others
 //   TX <text>                         send one line to the Arduino
 //   RUN <ms>                          let the virtual clock advance
 #include "Arduino.h"
@@ -26,6 +27,7 @@ int main() {
       double value;
       words >> name >> value;
       if (name == "clock") board.clockStart = (uint32_t)value;
+      if (name == "next") board.nextEntryCm.push_back(value);
       if (name == "entry") board.entryCm = value;
       if (name == "level") board.levelCm = value;
       if (name == "weight") board.weight = (int)value;
