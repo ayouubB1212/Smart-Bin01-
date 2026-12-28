@@ -27,9 +27,11 @@ The hackathon prototype had two halves that did not talk to each other: a camera
 | On the demo video | Highest confidence | Old code (sensors only) | New code (camera + sensors) |
 |---|---|---|---|
 | Roll of tape | 55 % | motor runs, then door opens | stays closed |
-| Plastic bottle | 91 % | motor runs, door stays closed | door opens, then motor runs |
+| Plastic bottle | 91 % | motor runs, door stays closed * | door opens, then motor runs |
 
 ![Confidence over time, and what each firmware does](results/tape_vs_bottle.png)
+
+\* Only because our script gives both objects the same weight: the old code opens again only for a different weight.
 
 The distance and weight values are scripted, because the video has no sensor data. In the script, the bottle leaves the entry 1 second after the door opens.
 
@@ -57,19 +59,19 @@ if (level <= FULL_CM)                  { refuse("FULL",   "Bin full");     retur
 
 **Checked messages.** The PC sends `B87:13`: 87 % sure, and 87 + 13 = 100. If one character is changed or lost, the Arduino refuses the message.
 
-**Crusher safety.** The door stays open while something is at the entry. The crusher starts only when the entry has been empty for 1 second and the door has had 0.5 second to close. If something comes back, the motor stops first, then the door opens. A broken entry sensor counts as a hand, so the motor stops too. If the object never leaves, the bin gives up after 10 seconds: it closes the door and crushes nothing.
+**Crusher safety.** The door stays open while something is at the entry. The crusher starts only when the entry has been empty for 1 second and the door has had 0.5 second to close. If something comes back, the motor stops first, then the door opens. An entry sensor that does not answer counts as a hand, so the motor stops too. (On real wiring, a cut cable can give other values: to be measured.) If the object never leaves, the bin gives up after 10 seconds: it closes the door and crushes nothing.
 
 This is not enough for a real machine: it trusts one distance sensor and software. A real bin also needs a switch on the door that cuts the motor power.
 
 ## The model
 
-**YOLO11n**, fine-tuned for 50 epochs on Google Colab (June 23, 2025), on a dataset of 410 photos taken by the team: 287 for training (861 images with augmentation), 82 for validation and 41 for test.
+**YOLO11n**, fine-tuned for 50 epochs on Google Colab (June 23, 2025), on photos taken by the team. The copy of the dataset that we still have holds 410 photos: 287 for training (861 images with augmentation), 82 for validation and 41 for test. Its labels have one class name and the model has two (`bottle` and `plastic-bottles`; the bin uses only the second), so this copy is not exactly the one used for training.
 
-| Split | Images | Precision | Recall | mAP50 | mAP50-95 |
-|---|---|---|---|---|---|
-| Validation (saved in the model file) | 82 | 0.999 | 1.000 | 0.995 | 0.982 |
+| Split | Precision | Recall | mAP50 | mAP50-95 |
+|---|---|---|---|---|
+| Validation (saved in the model file) | 0.999 | 1.000 | 0.995 | 0.982 |
 
-Sources: [model file](results/model_info.json), [photo counts](notes/dataset_audit_verified.json). There is no test score here, because the output of our test run was not saved. The model knows two class names, `bottle` and `plastic-bottles`; the bin uses only `plastic-bottles`.
+Sources: [model file](results/model_info.json), [photo counts](notes/dataset_audit_verified.json). There is no test score here, because the output of our test run was not saved.
 
 **Read these scores with care.** The photos are private, so you cannot check this here: they were all taken on one day, June 11, 2025, some validation photos within seconds of training photos. The scores do not show how the model behaves in a new place. The tape in the video does: a new object still gets up to 55 %, and 84.5 % when the picture is too bright.
 
@@ -97,7 +99,7 @@ The demo video was tested in 8 versions (as filmed, darker, blurred...), all wit
 - No threshold can repair the "too bright" version: the tape scores higher than the bottle. The model needs better training photos.
 - The bin keeps 70 %. A lower threshold wins one version, but choosing it on this video would be tuning on the test.
 - It is still **one video**, with one tape and one bottle, and the boxes drawn in June 2025 are visible to the model.
-- The video repeats its pictures: 69 different ones in 757 frames. So here "5 frames in a row" is often one picture seen 5 times. Without the repeated pictures, 70 % is still good for 4 of 8 and the best is still 5 of 8, but the best thresholds move from 55-65 % to 40-50 %. This video cannot choose the threshold.
+- The video repeats its pictures: 69 different ones in 757 frames. So here "5 frames in a row" is often one picture seen 5 times. Without the repeated pictures, 70 % is still good for 4 of 8 and the best is still 5 of 8, but at 5 frames the best thresholds move from 55-65 % to 40-50 %. This video cannot choose the threshold.
 
 Sources: [scores](results/stress_confidence.csv), [settings](results/threshold_study.csv), [different pictures](results/different_pictures.csv).
 
