@@ -85,6 +85,7 @@ void loop() {
     enter(OPEN, "Hands away", "STOP");
   } else if (state == CRUSH && elapsed >= CRUSH_MS) {
     digitalWrite(MOTOR_PIN, LOW);
+    sameObject = false;                          // crushed: the next object is a new one
     enter(PAUSE, "Thank you!", NULL);
   } else if (state == PAUSE && elapsed >= PAUSE_MS) {
     enter(READY, "Ready", "READY");

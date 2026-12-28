@@ -250,6 +250,15 @@ class TestFirmware(unittest.TestCase):
         self.board.sensors(entry=500)
         self.assertEqual(self.after(8000), ["CLOSE", "CRUSH", "READY"])
 
+    def test_next_bottle_can_arrive_during_thank_you(self):
+        self.answer("B90:10")
+        self.board.sensors(entry=300)
+        self.after(4500)                                       # crushing is finished, not yet "Ready"
+        self.assertFalse(self.motor_on())
+        self.board.sensors(entry=8)
+        self.assertEqual(self.after(1500), ["READY"])
+        self.assertEqual(self.answer("B90:10"), ["OK 90", "OPEN"])
+
     def test_camera_stops_door_stays_closed(self):
         self.assertEqual(self.after(60000), [])
         self.assertFalse(self.door_open())
