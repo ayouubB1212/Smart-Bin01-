@@ -5,6 +5,7 @@ from random import Random
 
 from integration.boards import SimulatedBoard
 from integration.gate import BottleGate
+from simulation.run_demo import BOTTLE_ARRIVES, replay, spans
 
 
 class TestGate(unittest.TestCase):
@@ -152,6 +153,22 @@ class TestFirmware(unittest.TestCase):
     def test_two_messages_glued_together(self):
         self.assertEqual(self.answer("B87:13B87:13"), ["NO FORMAT"])
         self.assertEqual(self.answer("B87:13"), ["OK 87", "OPEN"])
+
+
+@unittest.skipUnless(shutil.which("g++"), "g++ is not installed")
+class TestDemo(unittest.TestCase):
+    """The table and the chart of the README."""
+
+    def test_old_code_runs_the_motor_for_the_tape(self):
+        events, _ = replay("SmartBin_Controller", use_camera=False)
+        self.assertLess(spans(events, "MOTOR", "on")[0][0], BOTTLE_ARRIVES)
+
+    def test_new_code_opens_then_crushes_for_the_bottle_only(self):
+        events, _ = replay("SmartBin_Vision", use_camera=True)
+        [(opened, closed)] = spans(events, "DOOR", "open")
+        [(motor_on, _)] = spans(events, "MOTOR", "on")
+        self.assertLess(BOTTLE_ARRIVES, opened)
+        self.assertLess(closed, motor_on)
 
 
 if __name__ == "__main__":
