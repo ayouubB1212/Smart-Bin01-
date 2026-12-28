@@ -180,6 +180,13 @@ class TestFirmware(unittest.TestCase):
             answers += self.after(8000)
             self.assertEqual(answers, ["OK 90", "OPEN", "CLOSE", "CRUSH", "STOP", "CLOSE", "CRUSH", "READY"], before)
 
+    def test_lcd_is_never_used_while_the_motor_is_on(self):
+        """If the LCD cable fails, the I2C library can wait forever: the motor would stay on."""
+        self.answer("B90:10")
+        self.board.sensors(entry=300)
+        self.after(8000)
+        self.assertEqual([v for _, k, v in self.board.events if k == "RISK"], [])
+
     def test_camera_stops_door_stays_closed(self):
         self.assertEqual(self.after(60000), [])
         self.assertFalse(self.door_open())

@@ -77,8 +77,8 @@ void loop() {
     door.write(90);
     enter(OPEN, "Hands away", "OPEN");
   } else if (state == CLOSING && elapsed >= CLOSE_MS) {
+    enter(CRUSH, "Crushing", "CRUSH");           // before the motor: a broken LCD can block the sketch
     digitalWrite(MOTOR_PIN, HIGH);
-    enter(CRUSH, "Crushing", "CRUSH");
   } else if (state == CRUSH && cameBack) {
     digitalWrite(MOTOR_PIN, LOW);                // a hand? stop first, then open
     door.write(90);
