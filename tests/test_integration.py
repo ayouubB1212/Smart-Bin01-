@@ -231,13 +231,13 @@ class TestFirmware(unittest.TestCase):
 
     def test_bottle_that_arrives_between_two_measurements(self):
         """The door must not open and close at once."""
-        for readings in range(4):
+        for readings in ([], [300], [300] * 2, [300] * 3, [300] * 4, [8, 8, 8, 300], [300, 8, 8, 8, 300]):
             board = SimulatedBoard()
             self.addCleanup(board.close)
             board.sensors(entry=300, level=50, weight=200)
             board.run(1500)
-            for _ in range(readings):
-                board.sensors(next=300)
+            for cm in readings:
+                board.sensors(next=cm)
             board.sensors(entry=8)
             board.send(90)
             board.run(500)
@@ -260,7 +260,7 @@ class TestFirmware(unittest.TestCase):
 
     def test_broken_sensor_never_opens_the_door(self):
         self.board.sensors(entry=-1)
-        self.assertEqual(self.answer("B90:10"), ["NO OBJECT"])
+        self.assertEqual(self.answer("B90:10"), ["NO SENSOR"])
         self.board.sensors(entry=8, level=-1)
         self.assertEqual(self.answer("B90:10"), ["NO SENSOR"])
 

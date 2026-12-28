@@ -121,6 +121,7 @@ void decide(const char* text) {
   if (confidence < 0)                    { refuse("FORMAT", NULL);           return; }
   if (state != READY)                    { refuse("BUSY",   NULL);           return; }
   if (confidence < MIN_CONFIDENCE)       { refuse("LOW",    "Not a bottle"); return; }
+  if (distanceCm(ENTRY_TRIG, ENTRY_ECHO) == 0) { refuse("SENSOR", "Check sensor"); return; }
   if (sameObject)                        { refuse("SAME",   "Clear the entry"); return; }
   float level = distanceCm(LEVEL_TRIG, LEVEL_ECHO);
   if (level == 0 || level >= MAX_CM)     { refuse("SENSOR", "Check sensor"); return; }
@@ -133,6 +134,7 @@ void decide(const char* text) {
   Serial.println(confidence);
   door.write(90);
   sameObject = true;
+  lastSeen = millis();                           // the bottle is there: the door must not close at once
   enter(OPEN, "Bottle OK", "OPEN");
 }
 
