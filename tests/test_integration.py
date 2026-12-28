@@ -51,6 +51,9 @@ class TestChooseThreshold(unittest.TestCase):
     def test_our_setting_is_right_on_the_demo_video(self):
         self.assertEqual(judge(frames(), 0.70, 5), (True, True))
 
+    def test_first_picture_of_the_bottle_is_not_counted_as_tape(self):
+        self.assertEqual(judge(frames(), 0.70, 1), (True, True))
+
     def test_low_threshold_accepts_the_tape(self):
         self.assertEqual(judge(frames(), 0.30, 5), (True, False))
 

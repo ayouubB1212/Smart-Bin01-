@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT))
 from integration.boards import SimulatedBoard  # noqa: E402
 from integration.gate import BottleGate  # noqa: E402
 
-TAPE_LEAVES, BOTTLE_ARRIVES = 5.6, 7.1        # seconds, read from the video
+TAPE_LEAVES, BOTTLE_ARRIVES = 5.6, 7.05       # seconds, read from the video
 FALL_S = 1.0                                  # scripted: from "door open" to "bottle gone"
 
 
