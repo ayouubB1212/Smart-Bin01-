@@ -14,7 +14,7 @@ First place, ENPO Oran engineering hackathon, June 2025 · Team QUARTZ
 
 ![A roll of tape fools the old code; the new code only accepts the bottle](media/smart_bin_demo.gif)
 
-*The hackathon video, replayed through both firmwares. The video, the model scores and the Arduino code are real; the Arduino board and its distance and weight sensors are simulated.*
+*The hackathon video, replayed through both firmwares. Real: the video (with the boxes drawn on it in June 2025), the model scores and the Arduino code. Simulated: the Arduino board, its sensors, and the bottle that falls into the bin.*
 
 **En bref (FR) :** poubelle intelligente qui détecte les bouteilles en plastique. Un YOLO11n entraîné sur nos photos envoie son score de confiance à un Arduino, qui n'ouvre la porte qu'au-dessus de 70 %, et seulement si les capteurs sont d'accord.
 
@@ -31,15 +31,19 @@ The hackathon prototype had two halves that did not talk to each other: a camera
 
 ![Confidence over time, and what each firmware does](results/tape_vs_bottle.png)
 
+The distance and weight values are scripted, because the video has no sensor data. In the script, the bottle leaves the entry 1 second after the door opens.
+
 ## How it works
 
 ```mermaid
 flowchart LR
     A[Camera] --> B[YOLO11n]
     B -->|confidence per frame| C{5 frames in a row<br>at 70 % or more?}
-    C -->|serial: B87| D{Arduino checks}
+    C -->|serial: B87:13| D{Arduino checks}
     S[Entry distance<br>Weight<br>Bin level] --> D
-    D -->|all OK| E[Open door, then crush]
+    D -->|all OK| E[Open door]
+    E -->|entry empty for 1 s| G[Close door, then crush]
+    G -->|something comes back| E
     D -->|one says no| F[Stay closed<br>and say why on the LCD]
 ```
 
@@ -47,10 +51,15 @@ The Arduino has the last word. This is the heart of [the sketch](firmware/SmartB
 
 ```cpp
 if (confidence < MIN_CONFIDENCE)       { refuse("LOW",    "Not a bottle"); return; }
-if (fillPercent() >= 100)              { refuse("FULL",   "Bin full");     return; }
+if (sameObject)                        { refuse("SAME",   NULL);           return; }
+if (level <= FULL_CM)                  { refuse("FULL",   "Bin full");     return; }
 ```
 
-It also refuses damaged messages, and never counts the same bottle twice.
+**Checked messages.** The PC sends `B87:13`: 87 % sure, and 87 + 13 = 100. If one character is changed or lost, the Arduino refuses the message.
+
+**Crusher safety.** The door stays open while something is at the entry. The crusher starts only when the entry has been empty for 1 second and the door has had 0.5 second to close. If something comes back, the motor stops first, then the door opens. If the object never leaves, the bin gives up after 10 seconds and crushes nothing.
+
+This is not enough for a real machine: it trusts one distance sensor and software. A real bin also needs a switch on the door that cuts the motor power.
 
 ## The model
 
@@ -61,7 +70,32 @@ It also refuses damaged messages, and never counts the same bottle twice.
 | Validation (recorded at training) | 82 | 0.999 | 1.000 | 0.995 | 0.982 |
 | Test (re-run, December 2026) | 41 | 0.999 | 1.000 | 1.000 | 0.981 |
 
-**Read these scores with care.** The validation and test photos were all taken on one day, June 11, 2025, some within seconds of training photos. They do not show how the model behaves in a new place. The tape in the video is the proof: a new object still gets up to 55 %.
+**Read these scores with care.** The validation and test photos were all taken on one day, June 11, 2025, some within seconds of training photos. They do not show how the model behaves in a new place. The tape in the video is the proof: a new object still gets up to 55 %, and 84.5 % when the picture is too bright.
+
+## Is 70 % the right threshold?
+
+The demo video was tested in 8 versions (as filmed, darker, blurred...), all with the same YOLO11n. Then 95 settings were tried with the real gate code. A version is good if the bottle is accepted **and** the tape is refused.
+
+![Number of good versions for each threshold and number of frames](results/threshold_study.png)
+
+**At 70 % and 5 frames, only 4 of 8 versions are good. The best settings give 5 of 8.**
+
+| Version of the video | Tape, highest | Bottle, highest | At 70 %, 5 frames |
+|---|---|---|---|
+| As filmed | 55 % | 91 % | good |
+| Dark | 47 % | 88 % | good |
+| Tilted 30° | 26 % | 88 % | good |
+| Mirror | 39 % | 91 % | good |
+| Moving blur | 50 % | 72 % | bottle refused |
+| Twice as far | 22 % | 47 % | bottle refused |
+| Grainy | 9 % | 20 % | bottle refused |
+| Too bright | **84.5 %** | 43.5 % | **tape accepted**, bottle refused |
+
+- No threshold can repair the "too bright" version: the tape scores higher than the bottle. The model needs better training photos.
+- The bin keeps 70 %. A lower threshold wins one version, but choosing it on this video would be tuning on the test.
+- It is still **one video**, with one tape and one bottle. It also shows boxes drawn in June 2025, and the model sees them too. The recording is slow: it holds only 69 different pictures in 757 frames, so "5 frames in a row" is often one picture seen 5 times. With only the 69 different pictures, the bottle is still accepted, 2 seconds later, and the tape is still refused.
+
+Sources: [scores](results/stress_confidence.csv), [settings](results/threshold_study.csv), [different pictures](results/different_pictures.csv).
 
 ## Try it
 
@@ -70,7 +104,8 @@ You need Python 3.10+ and `g++`. No Arduino, no camera, no model file.
 ```bash
 pip install matplotlib
 python simulation/run_demo.py          # replays the video through both firmwares
-python -m unittest discover -v         # 11 tests, 6 of them on the real Arduino code
+python simulation/choose_threshold.py  # the threshold study, from the saved scores
+python -m unittest discover -v         # 23 tests, 15 of them on the real Arduino code
 ```
 
 With the hardware: flash `SmartBin_Vision.ino` on an Arduino Uno, connect it by USB, then
@@ -87,6 +122,7 @@ python -m integration.live --weights best.pt --port COM3
 | Trained YOLO11n, dataset, demo video | done, June 2025 |
 | Arduino prototype with sensors, servo, motor output and LCD | done, June 2025 |
 | Camera to Arduino link, 70 % condition | done **in simulation**, December 2026; compiles for an Arduino Uno |
+| Crusher stops when a hand comes back | done **in simulation**, December 2026 |
 | Camera + Arduino together on the real bin | **not tested yet** |
 | Weight sensor | a potentiometer stands in for it |
 
@@ -94,7 +130,7 @@ python -m integration.live --weights best.pt --port COM3
 
 1. Photos in new places, with tape, cans and glass as "not a bottle" examples.
 2. Choose the threshold on those photos, not on one video.
-3. Test the full chain on real hardware, with a timeout if the camera stops.
+3. Test the full chain on real hardware, first with the motor disconnected.
 
 ## Repository map
 
@@ -102,9 +138,9 @@ python -m integration.live --weights best.pt --port COM3
 |---|---|
 | [`firmware/`](firmware/) | `SmartBin_Controller` (hackathon original) and `SmartBin_Vision` (new) |
 | [`integration/`](integration/) | the confidence gate, the serial link and the live program |
-| [`simulation/`](simulation/) | runs the real `.ino` files on a PC, with a virtual clock |
+| [`simulation/`](simulation/) | runs the real `.ino` files on a PC, with a virtual clock; threshold study |
 | [`vision/`](vision/) | training, inference and dataset checks |
-| [`tests/`](tests/), [`results/`](results/) | tests, scores per video frame, chart |
+| [`tests/`](tests/), [`results/`](results/) | tests, scores per video frame, charts |
 | [`docs/`](docs/), [`notes/`](notes/) | hackathon slides, failure analysis, hardware notes |
 | [`notebooks/`](notebooks/) | a separate YOLOv8m experiment, not the training run of this model |
 
