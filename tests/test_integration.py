@@ -164,6 +164,22 @@ class TestFirmware(unittest.TestCase):
         self.board.sensors(entry=8)
         self.assertEqual(self.answer("B90:10"), ["OK 90", "OPEN"])
 
+    def test_cycle_is_the_same_when_millis_starts_again_from_0(self):
+        """It happens every 49.7 days. Here: at 24 different moments of the cycle."""
+        for before in range(0, 12000, 500):
+            self.board.sensors(clock=(2 ** 32 - before - self.board.now) % 2 ** 32, entry=300)
+            self.after(100)
+            self.board.sensors(entry=8)
+            self.after(100)
+            answers = self.answer("B90:10") + self.after(1000)
+            self.board.sensors(entry=300)
+            answers += self.after(2000)
+            self.board.sensors(entry=5)
+            answers += self.after(1000)
+            self.board.sensors(entry=300)
+            answers += self.after(8000)
+            self.assertEqual(answers, ["OK 90", "OPEN", "CLOSE", "CRUSH", "STOP", "CLOSE", "CRUSH", "READY"], before)
+
     def test_camera_stops_door_stays_closed(self):
         self.assertEqual(self.after(60000), [])
         self.assertFalse(self.door_open())

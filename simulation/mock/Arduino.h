@@ -1,5 +1,6 @@
 // Just enough of the Arduino world to run a sketch on a PC, with its own virtual clock.
 #pragma once
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -11,6 +12,7 @@ enum { LOW = 0, HIGH = 1, INPUT = 0, OUTPUT = 1, A0 = 14 };
 
 struct Board {
   double microsNow = 0;
+  uint32_t clockStart = 0;                 // to test what happens when millis() starts again from 0
   double entryCm = 300, levelCm = 70;
   int weight = 0;
   int pins[20] = {0}, modes[20] = {0};
@@ -21,7 +23,7 @@ struct Board {
 extern Board board;
 void event(const char* kind, const std::string& value);
 
-inline unsigned long millis() { return (unsigned long)(board.microsNow / 1000); }
+inline uint32_t millis() { return board.clockStart + (uint32_t)(board.microsNow / 1000); }
 inline void delay(unsigned long ms) { board.microsNow += ms * 1000.0; }
 inline void delayMicroseconds(unsigned int us) { board.microsNow += us; }
 inline void pinMode(int pin, int mode) { board.modes[pin] = mode; }

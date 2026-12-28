@@ -41,6 +41,7 @@ class SimulatedBoard:
         if fault[0] not in source:
             raise ValueError(f"{fault[0]} is not in the sketch")
         source = source.replace(*fault, 1)
+        source = source.replace("unsigned long", "uint32_t")   # 32 bits, as on the Arduino
         # The Arduino IDE declares functions for you; plain C++ does not.
         functions = re.findall(r"^((?:void|int|float) \w+\([^)]*\)) \{", source, re.M)
         enums = re.findall(r"^enum \w+ \{[^}]*\};", source, re.M)

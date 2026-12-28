@@ -1,5 +1,5 @@
 // Runs a sketch step by step. Commands on stdin, events on stdout:
-//   SET entry|level|weight <value>    change what a sensor sees
+//   SET entry|level|weight <value>    change what a sensor sees (SET clock: move millis())
 //   TX <text>                         send one line to the Arduino
 //   RUN <ms>                          let the virtual clock advance
 #include "Arduino.h"
@@ -12,7 +12,7 @@ void setup();
 void loop();
 
 void event(const char* kind, const std::string& value) {
-  printf("%lu %s %s\n", millis(), kind, value.c_str());
+  printf("%.0f %s %s\n", board.microsNow / 1000, kind, value.c_str());
 }
 
 int main() {
@@ -25,6 +25,7 @@ int main() {
     if (command == "SET") {
       double value;
       words >> name >> value;
+      if (name == "clock") board.clockStart = (uint32_t)value;
       if (name == "entry") board.entryCm = value;
       if (name == "level") board.levelCm = value;
       if (name == "weight") board.weight = (int)value;
@@ -41,7 +42,7 @@ int main() {
       lcd = board.lcd[0] + "|" + board.lcd[1];
       event("LCD", lcd);
     }
-    printf("DONE %lu\n", millis());
+    printf("DONE %.0f\n", board.microsNow / 1000);
     fflush(stdout);
   }
 }
