@@ -35,8 +35,12 @@ class RealBoard:
 class SimulatedBoard:
     """The real .ino file, compiled for the PC and run on a virtual clock (needs g++)."""
 
-    def __init__(self, sketch="SmartBin_Vision"):
+    def __init__(self, sketch="SmartBin_Vision", fault=("", "")):
+        """fault = (right text, wrong text): breaks the sketch on purpose, to check that a test sees it."""
         source = (ROOT / "firmware" / sketch / f"{sketch}.ino").read_text(encoding="utf-8")
+        if fault[0] not in source:
+            raise ValueError(f"{fault[0]} is not in the sketch")
+        source = source.replace(*fault, 1)
         # The Arduino IDE declares functions for you; plain C++ does not.
         functions = re.findall(r"^((?:void|int|float) \w+\([^)]*\)) \{", source, re.M)
         enums = re.findall(r"^enum \w+ \{[^}]*\};", source, re.M)

@@ -94,6 +94,22 @@ class TestFirmware(unittest.TestCase):
 
     # --- things that go wrong ---
 
+    def test_wrong_wiring_is_noticed(self):
+        """Each fault must stop the normal cycle: door open, then motor on."""
+        for fault in [("SERVO_PIN  = 8", "SERVO_PIN  = 2"), ("door.attach(SERVO_PIN);", ""),
+                      ("WEIGHT_PIN = A0", "WEIGHT_PIN = 3"), ("MOTOR_PIN  = 5", "MOTOR_PIN  = 4"),
+                      ("ENTRY_TRIG = 7", "ENTRY_TRIG = 3"), ("LEVEL_ECHO = 10", "LEVEL_ECHO = 4"),
+                      ("  digitalWrite(trig, HIGH);", ""), ("pinMode(MOTOR_PIN, OUTPUT);", "")]:
+            board = SimulatedBoard(fault=fault)
+            board.sensors(entry=8, level=50, weight=200)
+            board.send(90)
+            board.run(100)
+            board.sensors(entry=300)
+            board.run(8000)
+            worked = ("DOOR", "open") in [e[1:] for e in board.events] and ("MOTOR", "on") in [e[1:] for e in board.events]
+            board.close()
+            self.assertFalse(worked, fault)
+
     def test_hand_while_crushing_stops_the_motor(self):
         self.answer("B90:10")
         self.board.sensors(entry=300)
