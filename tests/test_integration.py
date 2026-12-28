@@ -66,6 +66,9 @@ class TestFirmware(unittest.TestCase):
     def door_open(self):
         return [v for _, k, v in self.board.events if k == "DOOR"][-1] == "open"
 
+    def lcd(self):
+        return [v for _, k, v in self.board.events if k == "LCD"][-1]
+
     # --- normal use ---
 
     def test_good_bottle_opens_then_crushes_then_ready(self):
@@ -258,6 +261,15 @@ class TestFirmware(unittest.TestCase):
         self.board.sensors(entry=8)
         self.assertEqual(self.after(1500), ["READY"])
         self.assertEqual(self.answer("B90:10"), ["OK 90", "OPEN"])
+
+    def test_lcd_says_why_the_bin_is_blocked(self):
+        self.answer("B90:10")
+        self.after(12000)                                      # the bottle never moved
+        self.answer("B90:10")
+        self.assertIn("Clear the entry", self.lcd())
+        self.board.sensors(entry=300)
+        self.after(1500)
+        self.assertIn("Ready", self.lcd())
 
     def test_camera_stops_door_stays_closed(self):
         self.assertEqual(self.after(60000), [])

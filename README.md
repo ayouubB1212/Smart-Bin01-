@@ -51,7 +51,7 @@ The Arduino has the last word. This is the heart of [the sketch](firmware/SmartB
 
 ```cpp
 if (confidence < MIN_CONFIDENCE)       { refuse("LOW",    "Not a bottle"); return; }
-if (sameObject)                        { refuse("SAME",   NULL);           return; }
+if (sameObject)                        { refuse("SAME",   "Clear the entry"); return; }
 if (level <= FULL_CM)                  { refuse("FULL",   "Bin full");     return; }
 ```
 

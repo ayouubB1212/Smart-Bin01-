@@ -62,7 +62,10 @@ void loop() {
   readSerial();                                  // first: what follows must know that the door has opened
   if (distanceCm(ENTRY_TRIG, ENTRY_ECHO) < ENTRY_CLEAR_CM) lastSeen = millis();
   bool entryClear = millis() - lastSeen >= CLEAR_MS;
-  if (entryClear && state == READY) sameObject = false;
+  if (entryClear && state == READY && sameObject) {
+    sameObject = false;
+    show("Ready");
+  }
 
   unsigned long elapsed = millis() - since;      // still right when millis() starts again from 0
   bool cameBack = millis() - lastSeen < elapsed; // seen since the current state started
@@ -118,7 +121,7 @@ void decide(const char* text) {
   if (confidence < 0)                    { refuse("FORMAT", NULL);           return; }
   if (state != READY)                    { refuse("BUSY",   NULL);           return; }
   if (confidence < MIN_CONFIDENCE)       { refuse("LOW",    "Not a bottle"); return; }
-  if (sameObject)                        { refuse("SAME",   NULL);           return; }
+  if (sameObject)                        { refuse("SAME",   "Clear the entry"); return; }
   float level = distanceCm(LEVEL_TRIG, LEVEL_ECHO);
   if (level == 0 || level >= MAX_CM)     { refuse("SENSOR", "Check sensor"); return; }
   if (level <= FULL_CM)                  { refuse("FULL",   "Bin full");     return; }
