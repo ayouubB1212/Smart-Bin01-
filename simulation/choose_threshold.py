@@ -33,6 +33,13 @@ def read_versions(path):
     return {name: [(float(r["time_s"]), float(r[name])) for r in rows] for name in names}
 
 
+def different_pictures(scores):
+    """The video repeats its pictures: keep one score per different picture."""
+    with open(ROOT / "results" / "different_pictures.csv", newline="") as f:
+        changes = [float(r["time_s"]) for r in csv.DictReader(f)]
+    return [next((s for s in scores if s[0] >= t), scores[-1]) for t in changes]
+
+
 def plot(good, total, path):
     import matplotlib
     matplotlib.use("Agg")
@@ -55,10 +62,13 @@ def plot(good, total, path):
 
 if __name__ == "__main__":
     versions = read_versions(ROOT / "results" / "stress_confidence.csv")
-    good = {(t, n): sum(judge(scores, t / 100, n) == (True, True) for scores in versions.values())
-            for t in THRESHOLDS for n in FRAMES}
+    settings = [(t, n) for t in THRESHOLDS for n in FRAMES]
+    good = {(t, n): sum(judge(s, t / 100, n) == (True, True) for s in versions.values()) for t, n in settings}
+    once = [different_pictures(s) for s in versions.values()]
+    good_once = {(t, n): sum(judge(s, t / 100, n) == (True, True) for s in once) for t, n in settings}
     with open(ROOT / "results" / "threshold_study.csv", "w", newline="") as f:
-        csv.writer(f).writerows([["threshold", "frames", "good_versions"], *([t, n, g] for (t, n), g in good.items())])
+        csv.writer(f).writerows([["threshold", "frames", "good_versions", "good_versions_without_repeated_pictures"],
+                                 *([*s, good[s], good_once[s]] for s in settings)])
     plot(good, len(versions), ROOT / "results" / "threshold_study.png")
     print("At 70 % and 5 frames:")
     for name, scores in versions.items():
