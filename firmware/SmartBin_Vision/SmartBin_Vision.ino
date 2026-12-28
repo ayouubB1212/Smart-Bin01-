@@ -4,8 +4,8 @@
 //   2. the entry sensor sees an object
 //   3. the object is light enough (an empty bottle)
 //   4. the bin is not full
-// The door closes only when the entry is empty. If something comes back while the crusher runs,
-// the crusher stops and the door opens again.
+// The crusher starts only when the entry is empty. If something comes back while it runs,
+// it stops and the door opens again. If something stays for 10 s, the door closes without crushing.
 // (Software is not enough for real safety: a real bin also needs a switch on the door.)
 //
 // Serial, 9600 baud, one message per line:
