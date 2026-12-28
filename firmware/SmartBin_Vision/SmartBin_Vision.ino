@@ -102,6 +102,7 @@ void readSerial() {
       else if (length > 0) decide(message);
       length = 0;
       tooLong = false;
+      return;                                    // one line per loop: look at the sensors again
     } else if (length < sizeof(message) - 1) {
       message[length++] = c;
     } else {

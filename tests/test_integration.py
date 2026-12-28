@@ -187,6 +187,19 @@ class TestFirmware(unittest.TestCase):
         self.after(8000)
         self.assertEqual([v for _, k, v in self.board.events if k == "RISK"], [])
 
+    def test_hand_is_seen_during_serial_noise(self):
+        self.answer("B90:10")
+        self.board.sensors(entry=300)
+        self.after(2000)
+        self.assertTrue(self.motor_on())
+        for _ in range(500):
+            self.board.send_text("x")
+        self.board.sensors(entry=5)
+        start = self.board.now
+        self.after(10000)
+        motor_off = [t for t, k, v in self.board.events if (k, v) == ("MOTOR", "off")]
+        self.assertLess(motor_off[-1] - start, 100)
+
     def test_camera_stops_door_stays_closed(self):
         self.assertEqual(self.after(60000), [])
         self.assertFalse(self.door_open())

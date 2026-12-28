@@ -53,8 +53,8 @@ struct SerialPort {
   void begin(long) {}
   int available() { return (int)in.size(); }
   int read() { char c = in.front(); in.pop_front(); return c; }
-  void print(const char* s) { out += s; }
-  void print(int v) { out += std::to_string(v); }
+  void print(const char* s) { out += s; delay(strlen(s)); }     // 9600 baud: about 1 ms per character
+  void print(int v) { print(std::to_string(v).c_str()); }
   template <class T> void println(T v) { print(v); event("SERIAL", out); out.clear(); }
 };
 extern SerialPort Serial;
