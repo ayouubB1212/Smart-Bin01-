@@ -21,6 +21,16 @@ class TestAudit(unittest.TestCase):
                                 for v in result["cross_split_source_overlap"].values()))
             self.assertEqual(result["splits"]["train"]["objects"], 1)
 
+    def test_same_photo_in_two_splits_is_found(self):
+        for ending in ("_jpg.rf.%s.jpg", "_jpeg.rf.%s.jpg", "_png.rf.%s.jpg"):   # names made by Roboflow
+            with tempfile.TemporaryDirectory() as tmp:
+                for split in ("train", "valid", "test"):
+                    (Path(tmp) / split / "images").mkdir(parents=True)
+                    (Path(tmp) / split / "labels").mkdir()
+                    (Path(tmp) / split / "images" / ("photo1" + ending % split)).write_bytes(b"placeholder")
+                overlap = audit(Path(tmp))["cross_split_source_overlap"]
+                self.assertEqual(overlap["train/test"]["count"], 1, ending)
+
 
 if __name__ == "__main__":
     unittest.main()

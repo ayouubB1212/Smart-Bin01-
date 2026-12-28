@@ -5,7 +5,10 @@ from pathlib import Path
 
 
 def source_stem(filename):
-    return filename.split("_jpg.rf.", 1)[0].split("_png.rf.", 1)[0]
+    """photo1_jpg.rf.abc.jpg -> photo1 (Roboflow adds a code to each augmented copy)"""
+    for ending in ("_jpg.rf.", "_jpeg.rf.", "_png.rf."):
+        filename = filename.split(ending, 1)[0]
+    return filename
 
 
 def audit(root):
