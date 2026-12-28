@@ -94,7 +94,7 @@ The demo video was tested in 8 versions (as filmed, darker, blurred...), all wit
 | Grainy | 9 % | 20 % | bottle refused |
 | Too bright | **84.5 %** | 43.5 % | **tape accepted**, bottle refused |
 
-\* In the blurred version this is the laptop at the edge of the picture, not the tape. The code takes the best box anywhere, so the camera must see only the entry.
+\* In the blurred version this is the laptop at the edge of the picture, not the tape (seen by looking at the boxes; their positions are not saved). The code takes the best box anywhere, so the camera must see only the entry.
 
 - No threshold can repair the "too bright" version: the tape scores higher than the bottle. The model needs better training photos.
 - The bin keeps 70 %. A lower threshold wins one version, but choosing it on this video would be tuning on the test.
