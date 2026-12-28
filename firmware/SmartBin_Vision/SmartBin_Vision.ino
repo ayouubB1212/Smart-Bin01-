@@ -34,7 +34,7 @@ const int   WEIGHT_MIN     = 20,   WEIGHT_MAX = 350;   // raw potentiometer valu
 const unsigned long CLOSE_MS = 500, CRUSH_MS = 2500, PAUSE_MS = 1000;
 const unsigned long CLEAR_MS = 1000;             // the entry must stay empty this long
 const unsigned long GIVE_UP_MS = 10000;          // something stays at the entry: close, do not crush
-const float NO_ECHO_CM = 300.0;                  // what distanceCm() returns when no echo comes back
+const float MAX_CM = 300.0;                      // a longer distance means: nothing in range
 
 enum State { READY, OPEN, CLOSING, CRUSH, PAUSE };
 State state = READY;
@@ -119,7 +119,7 @@ void decide(const char* text) {
   if (confidence < MIN_CONFIDENCE)       { refuse("LOW",    "Not a bottle"); return; }
   if (sameObject)                        { refuse("SAME",   NULL);           return; }
   float level = distanceCm(LEVEL_TRIG, LEVEL_ECHO);
-  if (level >= NO_ECHO_CM)               { refuse("SENSOR", "Check sensor"); return; }
+  if (level == 0 || level >= MAX_CM)     { refuse("SENSOR", "Check sensor"); return; }
   if (level <= FULL_CM)                  { refuse("FULL",   "Bin full");     return; }
   if (!objectAtEntry())                  { refuse("OBJECT", "Come closer");  return; }
   int weight = analogRead(WEIGHT_PIN);
@@ -134,9 +134,10 @@ void decide(const char* text) {
 
 // Two measurements, because one echo can be wrong
 bool objectAtEntry() {
-  if (distanceCm(ENTRY_TRIG, ENTRY_ECHO) > ENTRY_CM) return false;
+  float first = distanceCm(ENTRY_TRIG, ENTRY_ECHO);
   delay(30);
-  return distanceCm(ENTRY_TRIG, ENTRY_ECHO) <= ENTRY_CM;
+  float second = distanceCm(ENTRY_TRIG, ENTRY_ECHO);
+  return first > 0 && first <= ENTRY_CM && second > 0 && second <= ENTRY_CM;
 }
 
 // "B87:13" -> 87. Anything else -> -1
@@ -177,12 +178,13 @@ void show(const char* text) {
   lcd.print(text);
 }
 
+// Nothing in range: the HC-SR04 still answers, with a long pulse (about 38 ms).
+// No answer at all (broken cable) gives 0 cm: like a hand on the sensor, so the motor cannot run.
 float distanceCm(int trig, int echo) {
   digitalWrite(trig, LOW);
   delayMicroseconds(2);
   digitalWrite(trig, HIGH);
   delayMicroseconds(10);
   digitalWrite(trig, LOW);
-  long us = pulseIn(echo, HIGH, 25000);
-  return us == 0 ? NO_ECHO_CM : us * 0.0343 / 2.0;
+  return pulseIn(echo, HIGH, 50000) * 0.0343 / 2.0;
 }

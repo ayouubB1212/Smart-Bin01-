@@ -1,6 +1,7 @@
 // Runs a sketch step by step. Commands on stdin, events on stdout:
 //   SET entry|level|weight <value>    change what a sensor sees (SET clock: move millis())
 //                                     SET next <cm>: one reading of the entry sensor, before the others
+//                                     a distance below 0 = broken cable, no answer
 //   TX <text>                         send one line to the Arduino
 //   RUN <ms>                          let the virtual clock advance
 #include "Arduino.h"

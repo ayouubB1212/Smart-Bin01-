@@ -223,6 +223,33 @@ class TestFirmware(unittest.TestCase):
             board.run(500)
             self.assertNotIn("CLOSE", board.read(), readings)
 
+    def test_entry_sensor_breaks_after_the_door_opened(self):
+        self.answer("B90:10")
+        self.board.sensors(entry=-1)
+        self.assertEqual(self.after(20000), ["GIVE UP", "READY"])
+        self.assertFalse(self.motor_on())
+
+    def test_entry_sensor_breaks_while_crushing(self):
+        self.answer("B90:10")
+        self.board.sensors(entry=300)
+        self.after(2000)
+        self.assertTrue(self.motor_on())
+        self.board.sensors(entry=-1)
+        self.after(100)
+        self.assertFalse(self.motor_on())
+
+    def test_broken_sensor_never_opens_the_door(self):
+        self.board.sensors(entry=-1)
+        self.assertEqual(self.answer("B90:10"), ["NO OBJECT"])
+        self.board.sensors(entry=8, level=-1)
+        self.assertEqual(self.answer("B90:10"), ["NO SENSOR"])
+
+    def test_empty_room_in_front_of_the_sensor(self):
+        """Nothing in range is not the same as a broken cable: the normal cycle must work."""
+        self.answer("B90:10")
+        self.board.sensors(entry=500)
+        self.assertEqual(self.after(8000), ["CLOSE", "CRUSH", "READY"])
+
     def test_camera_stops_door_stays_closed(self):
         self.assertEqual(self.after(60000), [])
         self.assertFalse(self.door_open())

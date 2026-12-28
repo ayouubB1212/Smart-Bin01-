@@ -41,8 +41,8 @@ inline long pulseIn(int pin, int, unsigned long timeout) {   // trigger 7, echo 
   board.pulsed[trigger] = false;
   double cm = pin == 6 ? board.entryCm : board.levelCm;
   if (pin == 6 && !board.nextEntryCm.empty()) { cm = board.nextEntryCm.front(); board.nextEntryCm.pop_front(); }
-  double us = cm * 2 / 0.0343;
-  if (us > timeout) { board.microsNow += timeout; return 0; }
+  double us = cm > 400 ? 38000 : cm * 2 / 0.0343;             // nothing in range: HC-SR04 sends 38 ms
+  if (cm < 0 || us > timeout) { board.microsNow += timeout; return 0; }
   board.microsNow += us;
   return (long)us;
 }
