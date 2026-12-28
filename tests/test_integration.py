@@ -27,8 +27,22 @@ class TestGate(unittest.TestCase):
         gate = BottleGate(0.70, 5)
         for _ in range(5):
             gate.update(0.9)
-        gate.refused(wait=10)
+        gate.arduino_says("NO BUSY", wait=10)
         self.assertEqual([gate.update(0.9) for _ in range(15)], [None] * 14 + [90])
+
+    def test_next_bottle_that_follows_at_once(self):
+        """The camera never sees an empty entry, but the Arduino says that it is ready again."""
+        gate = BottleGate(0.70, 5)
+        for _ in range(100):
+            gate.update(0.9)
+        gate.arduino_says("CLOSE")
+        self.assertIsNone(gate.update(0.9))
+        gate.arduino_says("READY")
+        self.assertIn(90, [gate.update(0.9) for _ in range(100)])
+
+    def test_threshold_in_percent_is_an_error(self):
+        with self.assertRaises(ValueError):
+            BottleGate(70, 5)
 
 
 class TestChooseThreshold(unittest.TestCase):

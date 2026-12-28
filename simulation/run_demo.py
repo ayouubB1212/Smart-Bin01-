@@ -43,8 +43,8 @@ def replay(sketch, use_camera):
         answers = board.read()
         if "OPEN" in answers and bottle_leaves == float("inf"):
             bottle_leaves = time + FALL_S
-        if any(line.startswith("NO") for line in answers):
-            gate.refused()
+        for line in answers:
+            gate.arduino_says(line)
     board.run(6000)                            # let it finish its cycle
     events = [((t - start) / 1000, kind, value) for t, kind, value in board.events if t >= start]
     board.close()

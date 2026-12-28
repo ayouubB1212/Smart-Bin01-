@@ -8,6 +8,8 @@ class BottleGate:
     """
 
     def __init__(self, threshold=0.70, frames=5):
+        if not 0 < threshold <= 1:
+            raise ValueError("threshold is between 0 and 1: write 0.70 for 70 %")
         self.threshold, self.frames = threshold, frames
         self.above = self.below = 0
         self.armed = True
@@ -28,6 +30,7 @@ class BottleGate:
             return int(self.lowest * 100)      # the weakest of the frames, to stay careful
         return None
 
-    def refused(self, wait=60):
-        """The Arduino said no: allow one more try after `wait` frames (about 2 s at 30 fps)."""
-        self.armed, self.above, self.lowest = True, -wait, 1.0
+    def arduino_says(self, line, wait=60):
+        """After a "NO ..." or "READY": allow one more try after `wait` frames (about 2 s at 30 fps)."""
+        if line.startswith("NO") or line == "READY":
+            self.armed, self.above, self.lowest = True, -wait, 1.0

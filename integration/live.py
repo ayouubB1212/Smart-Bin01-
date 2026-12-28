@@ -36,8 +36,7 @@ if __name__ == "__main__":
                 board.send(percent)
         for line in board.read() if board else []:
             print("Arduino:", line)
-            if line.startswith("NO"):
-                gate.refused()
+            gate.arduino_says(line)
         cv2.imshow("Smart Bin (q to quit)", result.plot())
         if cv2.waitKey(1) & 0xFF == ord("q"):
             break
