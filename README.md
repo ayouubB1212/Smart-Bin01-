@@ -46,6 +46,8 @@ flowchart LR
     D -->|all OK| E[Open door]
     E -->|entry empty for 1 s| G[Close door, then crush]
     G -->|something comes back| E
+    E -->|something stays 10 s| H[Door stays open,<br>motor off]
+    H -->|entry empty for 1 s| I[Close door,<br>do not crush]
     D -->|one says no| F[Stay closed<br>and say why on the LCD]
 ```
 
@@ -111,7 +113,7 @@ You need Python 3.10+ and `g++`. No Arduino, no camera, no model file. Most of t
 pip install matplotlib
 python simulation/run_demo.py          # replays the video through both firmwares
 python simulation/choose_threshold.py  # the threshold study, from the saved scores
-python -m unittest discover -v         # 41 tests, 29 of them on the real Arduino code
+python -m unittest discover -v         # 42 tests, 30 of them on the real Arduino code
 ```
 
 With the hardware: flash `SmartBin_Vision.ino` on an Arduino Uno, connect it by USB, then

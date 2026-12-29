@@ -198,7 +198,19 @@ class TestFirmware(unittest.TestCase):
         self.board.sensors(entry=300)
         self.assertEqual(self.after(8000), ["CLOSE", "CRUSH", "READY"])
 
-    def test_same_bottle_never_counts_twice(self):
+    def test_bottle_put_back_before_ready_is_refused(self):
+        self.answer("B90:10")
+        self.after(12000)                                      # the bottle stays: "Take it back"
+        self.board.sensors(entry=300)
+        self.after(2000)                                       # taken back, the door has closed
+        self.assertIn("Try again", self.lcd())
+        self.board.sensors(entry=8)                            # put back before "Ready"
+        self.after(1500)
+        self.assertEqual(self.answer("B90:10"), ["NO SAME"])
+        self.assertIn("Clear the entry", self.lcd())
+        self.assertFalse(self.door_open())
+
+    def test_bottle_that_stays_is_not_accepted_twice(self):
         self.answer("B90:10")
         self.after(12000)                                      # the bottle never moved
         self.assertEqual(self.answer("B90:10"), ["NO BUSY"])

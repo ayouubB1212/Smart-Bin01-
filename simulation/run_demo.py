@@ -45,7 +45,8 @@ def replay(sketch, use_camera):
             bottle_leaves = time + FALL_S
         for line in answers:
             gate.arduino_says(line)
-    board.run(6000)                            # let it finish its cycle
+    for _ in range(60):                        # let it finish its cycle, and read the LCD every 0.1 s
+        board.run(100)
     events = [((t - start) / 1000, kind, value) for t, kind, value in board.events if t >= start]
     board.close()
     return events, sent
