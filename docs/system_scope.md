@@ -21,6 +21,6 @@ Solar/battery sizing and EcoRecycle Oran app mockups (QR, collection rewards, lo
 ## What a meaningful next iteration would test
 
 - Report precision/recall/mAP and false positives from a genuinely held-out test set.
-- Run the new camera-to-Arduino link on the real bin, with a timeout if the camera stops.
+- Run the new camera-to-Arduino link on the real bin, first with the motor disconnected.
 - Test physical actuation and failure modes on actual wiring and hardware.
 - Attribute responsibilities to teammates and clear permissions for public media release.

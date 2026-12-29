@@ -2,7 +2,8 @@
 
 Run:  python simulation/run_demo.py            (needs g++ and matplotlib)
 It uses results/demo_confidence.csv: the score our YOLO11n gave to every frame of media/vision_demo.mp4.
-The ultrasonic and weight values are scripted: the video has no sensor data.
+The ultrasonic and weight values are scripted, because the video has no sensor data. In the script,
+the bottle falls into the bin 1 second after the door opens. (In the video it stays on the table.)
 """
 import csv
 import sys
@@ -13,7 +14,8 @@ sys.path.insert(0, str(ROOT))
 from integration.boards import SimulatedBoard  # noqa: E402
 from integration.gate import BottleGate  # noqa: E402
 
-TAPE_LEAVES, BOTTLE_ARRIVES = 5.6, 7.1        # seconds, read from the video
+TAPE_LEAVES, BOTTLE_ARRIVES = 5.6, 7.05       # seconds, read from the video
+FALL_S = 1.0                                  # scripted: from "door open" to "bottle gone"
 
 
 def frames():
@@ -27,9 +29,9 @@ def replay(sketch, use_camera):
     board.sensors(entry=300, level=50, weight=0)
     board.run(4000)                            # let the board start
     start, sent = board.now, []
-    present = None
+    present, bottle_leaves = None, float("inf")
     for time, confidence in frames():
-        something = time < TAPE_LEAVES or time >= BOTTLE_ARRIVES
+        something = time < TAPE_LEAVES or BOTTLE_ARRIVES <= time < bottle_leaves
         if something != present:               # both objects look the same to the ultrasonic sensor
             board.sensors(entry=8 if something else 300, weight=200 if something else 0)
             present = something
@@ -38,9 +40,13 @@ def replay(sketch, use_camera):
             sent.append((time, percent))
             board.send(percent)
         board.run(max(0, start + time * 1000 - board.now))
-        if any(line.startswith("NO") for line in board.read()):
-            gate.refused()
-    board.run(6000)                            # let it finish its cycle
+        answers = board.read()
+        if "OPEN" in answers and bottle_leaves == float("inf"):
+            bottle_leaves = time + FALL_S
+        for line in answers:
+            gate.arduino_says(line)
+    for _ in range(60):                        # let it finish its cycle, and read the LCD every 0.1 s
+        board.run(100)
     events = [((t - start) / 1000, kind, value) for t, kind, value in board.events if t >= start]
     board.close()
     return events, sent

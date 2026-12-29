@@ -1,6 +1,6 @@
 # Computer-vision demo: strengths and failure cases
 
-**Source:** Original Team QUARTZ / ENPO Oran presentation (slides 11–12 and embedded 9.6-second video).
+**Source:** Original Team QUARTZ / ENPO Oran presentation (slides 11–12 and embedded 12.6-second video).
 
 ## Observations
 

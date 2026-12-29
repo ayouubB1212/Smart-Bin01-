@@ -2,7 +2,7 @@
 
 Smart Bin was built during an ENPO engineering hackathon as a **team project**.
 
-This repository is maintained and documented by Ayoub ANANI. It preserves the supplied Arduino sketch and the historical computer-vision experiment, plus later documentation, dataset audit and reproducibility scripts.
+This repository is maintained and documented by Ayoub ANANI. It keeps the original Arduino sketch and the vision experiment of the hackathon, plus work added in December 2026: a second Arduino sketch that uses the camera, a simulation, tests and a threshold study.
 
 **Do not infer individual ownership** of specific tasks solely from repository authorship: team-role details were not supplied with the archive. If teammates' names, approvals, videos or more original source become available, they can be added with proper attribution.
 
