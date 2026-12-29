@@ -167,20 +167,47 @@ class TestFirmware(unittest.TestCase):
 
     def test_bottle_that_stays_is_not_crushed(self):
         self.answer("B90:10")
-        self.assertEqual(self.after(12000), ["GIVE UP", "READY"])
+        self.assertEqual(self.after(60000), ["GIVE UP"])
         self.assertFalse(self.motor_on())
+        self.assertTrue(self.door_open())                      # maybe a hand: the door waits
+        self.board.sensors(entry=300)
+        self.assertEqual(self.after(8000), ["CLOSE", "READY"])
         self.assertFalse(self.door_open())
+        self.assertFalse(any(k == "MOTOR" and v == "on" for _, k, v in self.board.events))
+
+    def test_hand_that_comes_back_after_giving_up(self):
+        self.answer("B90:10")
+        self.after(12000)
+        self.board.sensors(entry=300)
+        self.after(1200)                                       # the door is closing
+        self.board.sensors(entry=5)
+        self.after(50)
+        self.assertTrue(self.door_open())
+        self.board.sensors(entry=300)
+        self.after(8000)
+        self.assertFalse(any(k == "MOTOR" and v == "on" for _, k, v in self.board.events))
+
+    def test_bottle_after_giving_up_is_crushed(self):
+        self.answer("B90:10")
+        self.after(12000)
+        self.board.sensors(entry=300)
+        self.after(8000)
+        self.board.sensors(entry=8)
+        self.after(1500)
+        self.assertEqual(self.answer("B90:10"), ["OK 90", "OPEN"])
+        self.board.sensors(entry=300)
+        self.assertEqual(self.after(8000), ["CLOSE", "CRUSH", "READY"])
 
     def test_same_bottle_never_counts_twice(self):
         self.answer("B90:10")
         self.after(12000)                                      # the bottle never moved
-        self.assertEqual(self.answer("B90:10"), ["NO SAME"])
+        self.assertEqual(self.answer("B90:10"), ["NO BUSY"])
         self.board.sensors(entry=300)
         self.after(300)                                        # one short sensor mistake
         self.board.sensors(entry=8)
-        self.assertEqual(self.answer("B90:10"), ["NO SAME"])
+        self.assertEqual(self.answer("B90:10"), ["NO BUSY"])
         self.board.sensors(entry=300)
-        self.after(1500)                                       # really gone
+        self.after(4000)                                       # really gone, and the door has closed
         self.board.sensors(entry=8)
         self.assertEqual(self.answer("B90:10"), ["OK 90", "OPEN"])
 
@@ -246,8 +273,9 @@ class TestFirmware(unittest.TestCase):
     def test_entry_sensor_breaks_after_the_door_opened(self):
         self.answer("B90:10")
         self.board.sensors(entry=-1)
-        self.assertEqual(self.after(20000), ["GIVE UP", "READY"])
+        self.assertEqual(self.after(20000), ["GIVE UP"])
         self.assertFalse(self.motor_on())
+        self.assertTrue(self.door_open())                      # blind: it cannot know if a hand is there
 
     def test_entry_sensor_breaks_while_crushing(self):
         self.answer("B90:10")
@@ -283,9 +311,9 @@ class TestFirmware(unittest.TestCase):
         self.answer("B90:10")
         self.after(12000)                                      # the bottle never moved
         self.answer("B90:10")
-        self.assertIn("Clear the entry", self.lcd())
+        self.assertIn("Take it back", self.lcd())
         self.board.sensors(entry=300)
-        self.after(1500)
+        self.after(4000)
         self.assertIn("Ready", self.lcd())
 
     def test_camera_stops_door_stays_closed(self):

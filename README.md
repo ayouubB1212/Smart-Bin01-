@@ -59,7 +59,7 @@ if (level <= FULL_CM)                  { refuse("FULL",   "Bin full");     retur
 
 **Checked messages.** The PC sends `B87:13`: 87 % sure, and 87 + 13 = 100. If one character is changed or lost, the Arduino refuses the message.
 
-**Crusher safety.** The door stays open while something is at the entry. The crusher starts only when the entry has been empty for 1 second and the door has had 0.5 second to close. If something comes back, the motor stops first, then the door opens. An entry sensor that does not answer counts as a hand, so the motor stops too. (On real wiring, a cut cable can give other values: to be measured.) If the object never leaves, the bin gives up after 10 seconds: it closes the door and crushes nothing.
+**Crusher safety.** The door stays open while something is at the entry. The crusher starts only when the entry has been empty for 1 second and the door has had 0.5 second to close. If something comes back, the motor stops first, then the door opens. An entry sensor that does not answer counts as a hand, so the motor stops too. (On real wiring, a cut cable can give other values: to be measured.) If something stays there for 10 seconds, it may be a hand: the door stays open, the motor stays off, and the screen says "Take it back". The door closes only when the entry is empty, and nothing is crushed.
 
 This is not enough for a real machine: it trusts one distance sensor and software. A real bin also needs a switch on the door that cuts the motor power.
 
@@ -111,7 +111,7 @@ You need Python 3.10+ and `g++`. No Arduino, no camera, no model file. Most of t
 pip install matplotlib
 python simulation/run_demo.py          # replays the video through both firmwares
 python simulation/choose_threshold.py  # the threshold study, from the saved scores
-python -m unittest discover -v         # 39 tests, 27 of them on the real Arduino code
+python -m unittest discover -v         # 41 tests, 29 of them on the real Arduino code
 ```
 
 With the hardware: flash `SmartBin_Vision.ino` on an Arduino Uno, connect it by USB, then

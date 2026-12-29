@@ -33,14 +33,15 @@ const float FULL_CM        = 12.5;     // distance to the bottles: 70 = empty bi
 const int   WEIGHT_MIN     = 20,   WEIGHT_MAX = 350;   // raw potentiometer values, not grams
 const unsigned long CLOSE_MS = 500, CRUSH_MS = 2500, PAUSE_MS = 1000;
 const unsigned long CLEAR_MS = 1000;             // the entry must stay empty this long
-const unsigned long GIVE_UP_MS = 10000;          // something stays at the entry: close, do not crush
+const unsigned long GIVE_UP_MS = 10000;          // something stays at the entry: keep the door open, do not crush
 const float MAX_CM = 300.0;                      // a longer distance means: nothing in range
 
-enum State { READY, OPEN, CLOSING, CRUSH, PAUSE };
+enum State { READY, OPEN, HELD, CLOSING, CRUSH, PAUSE };
 State state = READY;
 unsigned long since = 0;                         // when the current state started
 unsigned long lastSeen = 0;                      // last time something was at the entry
 bool sameObject = false;                         // the last accepted object has not left yet
+bool givenUp = false;                            // it stayed too long at the entry: do not crush
 char message[9];
 byte length = 0;
 bool tooLong = false;
@@ -74,11 +75,17 @@ void loop() {
     door.write(0);
     enter(CLOSING, "Closing", "CLOSE");
   } else if (state == OPEN && elapsed >= GIVE_UP_MS) {
+    givenUp = true;                              // maybe a hand: never close the door on it
+    enter(HELD, "Take it back", "GIVE UP");
+  } else if (state == HELD && entryClear) {
     door.write(0);
-    enter(PAUSE, "Try again", "GIVE UP");
+    enter(CLOSING, "Closing", "CLOSE");
   } else if (state == CLOSING && cameBack) {
     door.write(90);
     enter(OPEN, "Hands away", "OPEN");
+  } else if (state == CLOSING && elapsed >= CLOSE_MS && givenUp) {
+    givenUp = false;
+    enter(PAUSE, "Try again", NULL);
   } else if (state == CLOSING && elapsed >= CLOSE_MS) {
     enter(CRUSH, "Crushing", "CRUSH");           // before the motor: a broken LCD can block the sketch
     digitalWrite(MOTOR_PIN, HIGH);
